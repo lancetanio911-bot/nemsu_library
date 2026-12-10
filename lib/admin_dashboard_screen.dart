@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import 'admin_attendance_screen.dart';
 import 'admin_departments_screen.dart';
+import 'admin_statistical_report_screen.dart';
+import 'admin_rankings_screen.dart';
 import 'auth_screen.dart';
 import 'supabase_config.dart';
 import 'faculty_requests_screen.dart';
@@ -620,6 +622,53 @@ class _AdminDashboardScreenState
     );
   }
 
+  Widget _buildStatisticalReportCard() {
+    return Card(
+      child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: Color(0xFFE8F1FC),
+          child: Icon(
+            Icons.assessment_outlined,
+            color: Color(0xFF174A73),
+          ),
+        ),
+        title: const Text(
+          'Statistical Report (By Department)',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: const Text(
+          'Monthly daily/weekly/monthly totals, daily average, attendance %, printable report.',
+        ),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const AdminStatisticalReportScreen(),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildRankingsCard() {
+    return Card(
+      child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: Color(0xFFE8F1FC),
+          child: Icon(Icons.emoji_events_outlined, color: Color(0xFF174A73)),
+        ),
+        title: const Text('Top Visitor Rankings', style: TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: const Text('Monthly top student & faculty per department (per time-in). Tie = staff decides.'),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+        onTap: () {
+          Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminRankingsScreen()));
+        },
+      ),
+    );
+  }
+
   Widget _buildDepartmentsCard() {
     return Card(
       child: ListTile(
@@ -788,6 +837,16 @@ class _AdminDashboardScreenState
 
             // ATTENDANCE LOGS & REPORTS NAVIGATION
             _buildAttendanceLogsCard(),
+
+            const SizedBox(height: 12),
+
+            // STATISTICAL REPORT NAVIGATION
+            _buildStatisticalReportCard(),
+
+            const SizedBox(height: 12),
+
+            // RANKINGS NAVIGATION
+            _buildRankingsCard(),
 
             const SizedBox(height: 12),
 

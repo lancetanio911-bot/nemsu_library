@@ -19,6 +19,7 @@ class _StudentDashboardScreenState
 
   List<Map<String, dynamic>> _attendance = [];
   List<Map<String, dynamic>> _notifications = [];
+  Map<String, dynamic>? _libraryIdApplication;
 
   bool _loading = true;
   String? _error;
@@ -255,7 +256,15 @@ class _StudentDashboardScreenState
 
         _notifications =
             List<Map<String, dynamic>>.from(notificationResponse);
+        _libraryIdApplication = _libraryIdApplication; // set below
       });
+      Map<String, dynamic>? idApp;
+      try {
+        idApp = await supabase.from('library_id_applications').select('status, notes, ready_at, claimed_at, updated_at').eq('user_id', user.id).maybeSingle();
+      } catch (_) { idApp = null; }
+      if (mounted) {
+        setState(() { _libraryIdApplication = idApp == null ? null : Map<String, dynamic>.from(idApp); });
+      }
     } catch (error) {
       if (!mounted) return;
 
@@ -433,6 +442,47 @@ class _StudentDashboardScreenState
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // =========================================================
+  // LIBRARY ID STATUS
+  // =========================================================
+
+  Widget _buildLibraryIdStatusCard() {
+    final app = _libraryIdApplication;
+    final status = app?['status']?.toString();
+    String label; Color color; IconData icon;
+    switch (status) {
+      case 'ready_for_pickup': label = 'Ready for Pickup'; color = Colors.green; icon = Icons.check_circle; break;
+      case 'processing': label = 'For Processing / Printing'; color = Colors.orange; icon = Icons.print; break;
+      case 'claimed': label = 'Claimed'; color = Colors.blueGrey; icon = Icons.badge; break;
+      case 'cancelled': label = 'Cancelled'; color = Colors.red; icon = Icons.cancel; break;
+      case 'pending': label = 'Pending'; color = Colors.amber; icon = Icons.hourglass_top; break;
+      default: label = 'Not Requested Yet'; color = Colors.grey; icon = Icons.badge_outlined;
+    }
+    final notes = app?['notes']?.toString().trim();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Library ID Status', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const Divider(height: 24),
+          Row(children: [
+            Icon(icon, color: color),
+            const SizedBox(width: 10),
+            Expanded(child: Text(label, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: color))),
+          ]),
+          if (status == 'ready_for_pickup') ...[
+            const SizedBox(height: 10),
+            const Text('Your library ID is ready. Please claim it at the NEMSU-Lianga Campus Library.', style: TextStyle(fontSize: 13)),
+          ],
+          if (notes != null && notes.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Note: $notes', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          ],
+        ]),
       ),
     );
   }
@@ -886,7 +936,12 @@ class _StudentDashboardScreenState
 
                       const SizedBox(height: 20),
 
-                      _buildAttendanceSummary(),
+                                  // LIBRARY ID STATUS
+            _buildLibraryIdStatusCard(),
+
+            const SizedBox(height: 20),
+
+            _buildAttendanceSummary(),
 
                       const SizedBox(height: 20),
 

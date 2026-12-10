@@ -1,4 +1,4 @@
-
+﻿
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -29,10 +29,12 @@ class _LibraryIdManagementScreenState
   final Map<String, Future<String?>> _photoUrlFutures = {};
 
   List<Map<String, dynamic>> _users = [];
+  final Map<String, Map<String, dynamic>> _idApplications = {};
 
   bool _loading = true;
   String? _error;
   String? _generatingUserId;
+  String? _updatingStatusUserId;
 
   @override
   void initState() {
@@ -75,10 +77,26 @@ class _LibraryIdManagementScreenState
           .inFilter('role', ['student', 'faculty'])
           .order('last_name');
 
+      Map<String, Map<String, dynamic>> apps = {};
+      try {
+        final appRes = await SupabaseConfig.client
+            .from('library_id_applications')
+            .select('user_id, status, notes, ready_at, claimed_at, updated_at');
+        for (final row in List<Map<String, dynamic>>.from(appRes)) {
+          final uid = row['user_id']?.toString();
+          if (uid != null) apps[uid] = Map<String, dynamic>.from(row);
+        }
+      } catch (_) {
+        // table may not exist yet; keep empty
+      }
+
       if (!mounted) return;
 
       setState(() {
         _users = List<Map<String, dynamic>>.from(response);
+        _idApplications
+          ..clear()
+          ..addAll(apps);
       });
     } catch (error) {
       if (!mounted) return;
@@ -244,7 +262,7 @@ class _LibraryIdManagementScreenState
                                       }
                                     },
                               icon: const Icon(Icons.photo_library),
-                              label: const Text('Choose 1 × 1 Photo'),
+                              label: const Text('Choose 1 Ã— 1 Photo'),
                             ),
                           ],
                         );
@@ -604,7 +622,7 @@ class _LibraryIdManagementScreenState
                                 )
                               : pw.Center(
                                   child: pw.Text(
-                                    '1 × 1 PHOTO',
+                                    '1 Ã— 1 PHOTO',
                                     textAlign: pw.TextAlign.center,
                                     style: const pw.TextStyle(
                                       fontSize: 6,
@@ -698,7 +716,7 @@ class _LibraryIdManagementScreenState
                     ),
                   pw.SizedBox(height: 2),
                   pw.Text(
-                    'NEMSU LIBRARY • AUTHORIZED USER',
+                    'NEMSU LIBRARY â€¢ AUTHORIZED USER',
                     style: const pw.TextStyle(fontSize: 5),
                   ),
                 ],
@@ -721,6 +739,157 @@ class _LibraryIdManagementScreenState
         ),
       );
     }
+  }
+
+  String _statusLabel(String? status) {
+    switch (status) {
+      case 'pending':
+        return 'Pending';
+      case 'processing':
+        return 'For Processing';
+      case 'ready_for_pickup':
+        return 'Ready for Pickup';
+      case 'claimed':
+        return 'Claimed';
+      case 'cancelled':
+        return 'Cancelled';
+      default:
+        return 'Not Requested';
+    }
+  }
+
+  Color _statusColor(String? status) {
+    switch (status) {
+      case 'ready_for_pickup':
+        return Colors.green;
+      case 'processing':
+        return Colors.orange;
+      case 'claimed':
+        return Colors.blueGrey;
+      case 'cancelled':
+        return Colors.red;
+      case 'pending':
+        return Colors.amber;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  Widget _buildStatusChip(String userId) {
+    final app = _idApplications[userId];
+    final status = app?['status']?.toString();
+    final color = _statusColor(status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        _statusLabel(status),
+        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+
+  Future<void> _setIdStatus(Map<String, dynamic> user) async {
+    final userId = user['id'].toString();
+    final current = _idApplications[userId]?['status']?.toString() ?? 'pending';
+    String selected = ['pending','processing','ready_for_pickup','claimed','cancelled'].contains(current)
+        ? current
+        : 'processing';
+    final notesController = TextEditingController(
+      text: _idApplications[userId]?['notes']?.toString() ?? '',
+    );
+    bool saving = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(builder: (dialogContext, setDialogState) {
+          return AlertDialog(
+            title: const Text('Library ID Status'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_userName(user), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: selected,
+                    decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
+                    items: const [
+                      DropdownMenuItem(value: 'pending', child: Text('Pending')),
+                      DropdownMenuItem(value: 'processing', child: Text('For Processing / Printing')),
+                      DropdownMenuItem(value: 'ready_for_pickup', child: Text('Ready for Pickup')),
+                      DropdownMenuItem(value: 'claimed', child: Text('Claimed')),
+                      DropdownMenuItem(value: 'cancelled', child: Text('Cancelled')),
+                    ],
+                    onChanged: saving ? null : (v) { if (v != null) setDialogState(() => selected = v); },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: notesController,
+                    maxLines: 2,
+                    maxLength: 250,
+                    decoration: const InputDecoration(
+                      labelText: 'Notes / pickup message (optional)',
+                      hintText: 'Shown to staff; used as notification message when ready.',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  if (selected == 'ready_for_pickup')
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(
+                        'This will automatically send a notification to the student/faculty.',
+                        style: TextStyle(fontSize: 12, color: Colors.green),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext), child: const Text('CANCEL')),
+              FilledButton(
+                onPressed: saving
+                    ? null
+                    : () async {
+                        setDialogState(() => saving = true);
+                        try {
+                          await SupabaseConfig.client.rpc('set_library_id_status', params: {
+                            'p_user_id': userId,
+                            'p_status': selected,
+                            'p_notes': notesController.text.trim(),
+                          });
+                          if (!mounted) return;
+                          Navigator.pop(dialogContext);
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(selected == 'ready_for_pickup'
+                                ? 'Status updated and pickup notification sent.'
+                                : 'Library ID status updated.'),
+                          ));
+                          await _loadActiveUsers();
+                        } catch (e) {
+                          setDialogState(() => saving = false);
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Unable to update status: $e')),
+                          );
+                        }
+                      },
+                child: saving
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('SAVE STATUS'),
+              ),
+            ],
+          );
+        });
+      },
+    );
+    notesController.dispose();
   }
 
   pw.Widget _pdfDetail(String label, dynamic value) {
@@ -787,19 +956,29 @@ class _LibraryIdManagementScreenState
               const SizedBox(height: 4),
               Text(
                 isStudent
-                    ? 'Student • Barcode'
-                    : 'Faculty • QR Code',
+                    ? 'Student â€¢ Barcode'
+                    : 'Faculty â€¢ QR Code',
                 style: const TextStyle(
                   color: Color(0xFF174A73),
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              const SizedBox(height: 6),
+              _buildStatusChip(userId),
             ],
           ),
         ),
         trailing: Wrap(
           spacing: 0,
           children: [
+            IconButton(
+              tooltip: 'Set ID status / notify',
+              onPressed: _updatingStatusUserId != null
+                  ? null
+                  : () => _setIdStatus(user),
+              icon: const Icon(Icons.notifications_active_outlined,
+                  color: Color(0xFF174A73)),
+            ),
             IconButton(
               tooltip: 'Edit photo and contact number',
               onPressed: _generatingUserId != null
@@ -886,7 +1065,7 @@ class _LibraryIdManagementScreenState
                     ),
                     Text('QR code with faculty information.'),
                     SizedBox(height: 10),
-                    Text('Photo size: 1 × 1 inch on the printed ID.'),
+                    Text('Photo size: 1 Ã— 1 inch on the printed ID.'),
                   ],
                 ),
               ),
@@ -955,3 +1134,4 @@ class _LibraryIdManagementScreenState
     );
   }
 }
+
