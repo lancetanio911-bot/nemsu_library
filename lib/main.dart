@@ -1,7 +1,7 @@
-
 import 'package:flutter/material.dart';
 import 'supabase_config.dart';
 import 'auth_screen.dart';
+import 'core/app_colors.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,10 +14,7 @@ Future<void> main() async {
 class LibraryAttendanceApp extends StatelessWidget {
   final bool? adminScannerOnly;
 
-  const LibraryAttendanceApp({
-    super.key,
-    this.adminScannerOnly,
-  });
+  const LibraryAttendanceApp({super.key, this.adminScannerOnly});
 
   @override
   Widget build(BuildContext context) {
@@ -26,9 +23,7 @@ class LibraryAttendanceApp extends StatelessWidget {
       title: 'NEMSU Library Attendance',
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF174A73),
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primary),
       ),
       home: AuthScreen(adminScannerOnly: adminScannerOnly),
     );

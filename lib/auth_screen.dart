@@ -1,4 +1,3 @@
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,22 +9,23 @@ import 'admin_scanner_screen.dart';
 import 'student_dashboard_screen.dart';
 import 'faculty_request_screen.dart';
 import 'faculty_dashboard_screen.dart';
+import 'core/app_colors.dart';
+import 'core/ui_helpers.dart';
 
 class AuthScreen extends StatefulWidget {
   final bool? adminScannerOnly;
 
-  const AuthScreen({
-    super.key,
-    this.adminScannerOnly,
-  });
+  const AuthScreen({super.key, this.adminScannerOnly});
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  static const bool _envAdminScannerOnly =
-      bool.fromEnvironment('ADMIN_SCANNER_ONLY', defaultValue: false);
+  static const bool _envAdminScannerOnly = bool.fromEnvironment(
+    'ADMIN_SCANNER_ONLY',
+    defaultValue: false,
+  );
 
   final _formKey = GlobalKey<FormState>();
 
@@ -69,12 +69,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-      ),
-    );
+    showAppMessage(context, message);
   }
 
   // =========================================================
@@ -112,9 +107,7 @@ class _AuthScreenState extends State<AuthScreen> {
     // Retrieve the authenticated user's profile.
     final profile = await supabase
         .from('user_profiles')
-        .select(
-          'first_name, last_name, role, account_status',
-        )
+        .select('first_name, last_name, role, account_status')
         .eq('id', user.id)
         .maybeSingle();
 
@@ -146,9 +139,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (_) => const AdminScannerScreen(),
-        ),
+        MaterialPageRoute(builder: (_) => const AdminScannerScreen()),
       );
       return;
     }
@@ -171,17 +162,13 @@ class _AuthScreenState extends State<AuthScreen> {
         // Faculty applicants initially receive the default
         // student role. This metadata only identifies the
         // requested application type.
-        final requestedType =
-            user.userMetadata?['requested_account_type']
-                ?.toString();
+        final requestedType = user.userMetadata?['requested_account_type']
+            ?.toString();
 
-        if (requestedType == 'faculty' &&
-            studentProfile == null) {
+        if (requestedType == 'faculty' && studentProfile == null) {
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(
-              builder: (_) => const FacultyRequestScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const FacultyRequestScreen()),
           );
 
           return;
@@ -191,9 +178,7 @@ class _AuthScreenState extends State<AuthScreen> {
           // Student has not completed academic information.
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(
-              builder: (_) => const StudentProfileScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const StudentProfileScreen()),
           );
         } else {
           // Student profile exists but approval is pending.
@@ -212,10 +197,8 @@ class _AuthScreenState extends State<AuthScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => AccountStatusScreen(
-              role: role,
-              accountStatus: status,
-            ),
+            builder: (_) =>
+                AccountStatusScreen(role: role, accountStatus: status),
           ),
         );
       }
@@ -249,9 +232,7 @@ class _AuthScreenState extends State<AuthScreen> {
     if (role == 'admin') {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (_) => const AdminDashboardScreen(),
-        ),
+        MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
       );
 
       return;
@@ -261,9 +242,7 @@ class _AuthScreenState extends State<AuthScreen> {
     if (role == 'student') {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (_) => const StudentDashboardScreen(),
-        ),
+        MaterialPageRoute(builder: (_) => const StudentDashboardScreen()),
       );
 
       return;
@@ -273,9 +252,7 @@ class _AuthScreenState extends State<AuthScreen> {
     if (role == 'faculty') {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (_) => const FacultyDashboardScreen(),
-        ),
+        MaterialPageRoute(builder: (_) => const FacultyDashboardScreen()),
       );
 
       return;
@@ -285,10 +262,7 @@ class _AuthScreenState extends State<AuthScreen> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => AccountStatusScreen(
-          role: role,
-          accountStatus: status,
-        ),
+        builder: (_) => AccountStatusScreen(role: role, accountStatus: status),
       ),
     );
   }
@@ -321,9 +295,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _handleRegistration() async {
     if (_isAdminScannerOnly) {
-      throw Exception(
-        'Registration is only available on the web application.',
-      );
+      throw Exception('Registration is only available on the web application.');
     }
 
     final requestedType = _requestedAccountType;
@@ -363,16 +335,12 @@ class _AuthScreenState extends State<AuthScreen> {
       if (requestedType == 'faculty') {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (_) => const FacultyRequestScreen(),
-          ),
+          MaterialPageRoute(builder: (_) => const FacultyRequestScreen()),
         );
       } else {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (_) => const StudentProfileScreen(),
-          ),
+          MaterialPageRoute(builder: (_) => const StudentProfileScreen()),
         );
       }
     } else {
@@ -422,14 +390,12 @@ class _AuthScreenState extends State<AuthScreen> {
 
     if (_restoringSession) {
       return const Scaffold(
-        backgroundColor: Color(0xFFF3F6FA),
+        backgroundColor: AppColors.background,
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(
-                color: Color(0xFF174A73),
-              ),
+              CircularProgressIndicator(color: AppColors.primary),
               SizedBox(height: 16),
               Text(
                 'Restoring session...',
@@ -442,16 +408,14 @@ class _AuthScreenState extends State<AuthScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
+      backgroundColor: AppColors.background,
 
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
 
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: 430,
-            ),
+            constraints: const BoxConstraints(maxWidth: 430),
 
             child: Card(
               elevation: 3,
@@ -473,7 +437,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             ? Icons.qr_code_scanner
                             : Icons.local_library,
                         size: 65,
-                        color: const Color(0xFF174A73),
+                        color: AppColors.primary,
                       ),
 
                       const SizedBox(height: 16),
@@ -486,7 +450,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         style: TextStyle(
                           fontSize: 23,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF174A73),
+                          color: AppColors.primary,
                         ),
                       ),
 
@@ -496,14 +460,12 @@ class _AuthScreenState extends State<AuthScreen> {
                         _isAdminScannerOnly
                             ? 'Library Admin Scanner — Sign in to continue'
                             : isLoginView
-                                ? 'Sign in to your account'
-                                : 'Create your account',
+                            ? 'Sign in to your account'
+                            : 'Create your account',
 
                         textAlign: TextAlign.center,
 
-                        style: const TextStyle(
-                          color: Colors.grey,
-                        ),
+                        style: const TextStyle(color: Colors.grey),
                       ),
 
                       const SizedBox(height: 28),
@@ -569,8 +531,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
 
                           validator: (value) {
-                            if (value == null ||
-                                value.trim().isEmpty) {
+                            if (value == null || value.trim().isEmpty) {
                               return 'Enter your first name.';
                             }
 
@@ -591,8 +552,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
 
                           validator: (value) {
-                            if (value == null ||
-                                value.trim().isEmpty) {
+                            if (value == null || value.trim().isEmpty) {
                               return 'Enter your last name.';
                             }
 
@@ -650,8 +610,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
                             onPressed: () {
                               setState(() {
-                                _obscurePassword =
-                                    !_obscurePassword;
+                                _obscurePassword = !_obscurePassword;
                               });
                             },
                           ),
@@ -698,23 +657,17 @@ class _AuthScreenState extends State<AuthScreen> {
                         onPressed: _isLoading ? null : _submit,
 
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF174A73),
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
 
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 16,
-                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
                         ),
 
                         child: _isLoading
                             ? const CircularProgressIndicator(
                                 color: Colors.white,
                               )
-                            : Text(
-                                isLoginView
-                                    ? 'SIGN IN'
-                                    : 'CREATE ACCOUNT',
-                              ),
+                            : Text(isLoginView ? 'SIGN IN' : 'CREATE ACCOUNT'),
                       ),
 
                       if (!_isAdminScannerOnly) ...[
@@ -748,10 +701,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         'NEMSU – Lianga Campus',
                         textAlign: TextAlign.center,
 
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
+                        style: TextStyle(fontSize: 12, color: Colors.grey),
                       ),
                     ],
                   ),

@@ -1,4 +1,3 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../supabase_config.dart';
@@ -39,8 +38,8 @@ class AttendanceScanResult {
     return AttendanceScanResult(
       success: json['success'] == true,
       action: readString(['action', 'scan_action']) ?? 'unknown',
-      message: readString(['message', 'error']) ??
-          'The scan request was processed.',
+      message:
+          readString(['message', 'error']) ?? 'The scan request was processed.',
       firstName: readString(['first_name', 'firstName']),
       lastName: readString(['last_name', 'lastName']),
       role: readString(['role']),
@@ -53,7 +52,7 @@ class LibraryIdentifierService {
   final SupabaseClient _client;
 
   LibraryIdentifierService({SupabaseClient? client})
-      : _client = client ?? SupabaseConfig.client;
+    : _client = client ?? SupabaseConfig.client;
 
   static const String _functionName = 'library-attendance-scan';
 
@@ -64,10 +63,7 @@ class LibraryIdentifierService {
 
     final response = await _client.functions.invoke(
       _functionName,
-      body: {
-        'action': 'scan',
-        'identifier': identifier.trim(),
-      },
+      body: {'action': 'scan', 'identifier': identifier.trim()},
     );
 
     final data = response.data;
@@ -85,8 +81,7 @@ class LibraryIdentifierService {
         ? Map<String, dynamic>.from(nested)
         : responseMap;
 
-    if (resultMap['success'] == null &&
-        responseMap['success'] == true) {
+    if (resultMap['success'] == null && responseMap['success'] == true) {
       resultMap['success'] = true;
     }
 

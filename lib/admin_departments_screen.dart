@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'supabase_config.dart';
+import 'core/app_colors.dart';
+import 'core/ui_helpers.dart';
 
 class AdminDepartmentsScreen extends StatefulWidget {
   const AdminDepartmentsScreen({super.key});
 
   @override
-  State<AdminDepartmentsScreen> createState() =>
-      _AdminDepartmentsScreenState();
+  State<AdminDepartmentsScreen> createState() => _AdminDepartmentsScreenState();
 }
 
 class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
@@ -25,9 +26,7 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    showAppMessage(context, message);
   }
 
   Future<void> _loadData() async {
@@ -173,9 +172,9 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
     if (name == null) return;
 
     try {
-      await SupabaseConfig.client
-          .from('departments')
-          .insert({'department_name': name});
+      await SupabaseConfig.client.from('departments').insert({
+        'department_name': name,
+      });
       _showMessage('College added.');
       await _loadData();
     } catch (error) {
@@ -218,10 +217,7 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
     if (!ok) return;
 
     try {
-      await SupabaseConfig.client
-          .from('departments')
-          .delete()
-          .eq('id', id);
+      await SupabaseConfig.client.from('departments').delete().eq('id', id);
       _showMessage('College deleted.');
       await _loadData();
     } catch (error) {
@@ -284,10 +280,7 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
     if (!ok) return;
 
     try {
-      await SupabaseConfig.client
-          .from('programs')
-          .delete()
-          .eq('id', id);
+      await SupabaseConfig.client.from('programs').delete().eq('id', id);
       _showMessage('Program deleted.');
       await _loadData();
     } catch (error) {
@@ -306,8 +299,8 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       child: ExpansionTile(
         leading: const CircleAvatar(
-          backgroundColor: Color(0xFFE8F1FC),
-          child: Icon(Icons.business_outlined, color: Color(0xFF174A73)),
+          backgroundColor: AppColors.accent,
+          child: Icon(Icons.business_outlined, color: AppColors.primary),
         ),
         title: Text(
           collegeName,
@@ -346,7 +339,7 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
                 leading: const Icon(
                   Icons.menu_book_outlined,
                   size: 18,
-                  color: Color(0xFF174A73),
+                  color: AppColors.primary,
                 ),
                 title: Text(program['program_name']?.toString() ?? ''),
                 trailing: Row(
@@ -389,10 +382,10 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Colleges & Programs'),
-        backgroundColor: const Color(0xFF174A73),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -404,7 +397,7 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _loading ? null : _addDepartment,
-        backgroundColor: const Color(0xFF174A73),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Add College'),
@@ -420,7 +413,7 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
               style: TextStyle(
                 fontSize: 21,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF174A73),
+                color: AppColors.primary,
               ),
             ),
             const SizedBox(height: 6),
@@ -440,7 +433,11 @@ class _AdminDepartmentsScreenState extends State<AdminDepartmentsScreen> {
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [
-                      const Icon(Icons.error_outline, color: Colors.red, size: 40),
+                      const Icon(
+                        Icons.error_outline,
+                        color: Colors.red,
+                        size: 40,
+                      ),
                       const SizedBox(height: 10),
                       Text(_error!, textAlign: TextAlign.center),
                       const SizedBox(height: 12),

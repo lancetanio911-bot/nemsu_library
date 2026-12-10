@@ -1,23 +1,22 @@
-
 import 'package:flutter/material.dart';
 
 import 'auth_screen.dart';
 import 'supabase_config.dart';
 import 'widgets/registration_details_section.dart';
+import 'core/app_colors.dart';
+import 'core/ui_helpers.dart';
 
 class StudentProfileScreen extends StatefulWidget {
   const StudentProfileScreen({super.key});
 
   @override
-  State<StudentProfileScreen> createState() =>
-      _StudentProfileScreenState();
+  State<StudentProfileScreen> createState() => _StudentProfileScreenState();
 }
 
 class _StudentProfileScreenState extends State<StudentProfileScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final _registrationDetailsKey =
-      GlobalKey<RegistrationDetailsSectionState>();
+  final _registrationDetailsKey = GlobalKey<RegistrationDetailsSectionState>();
 
   final _studentNumberController = TextEditingController();
   final _sectionController = TextEditingController();
@@ -64,8 +63,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       if (!mounted) return;
 
       setState(() {
-        _colleges =
-            List<Map<String, dynamic>>.from(response);
+        _colleges = List<Map<String, dynamic>>.from(response);
         _loadingColleges = false;
       });
     } catch (error) {
@@ -96,8 +94,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       if (!mounted || _collegeId != collegeId) return;
 
       setState(() {
-        _programs =
-            List<Map<String, dynamic>>.from(response);
+        _programs = List<Map<String, dynamic>>.from(response);
         _loadingPrograms = false;
       });
     } catch (error) {
@@ -125,19 +122,14 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    showAppMessage(context, message);
   }
 
   Future<void> _submitProfile() async {
     if (!_formKey.currentState!.validate()) return;
 
     if (_collegeId == null || _selectedProgram == null) {
-      _showMessage(
-        'Please select your college and academic program.',
-      );
+      _showMessage('Please select your college and academic program.');
       return;
     }
 
@@ -154,21 +146,18 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       }
 
       // Save contact number and upload the profile photo first.
-      await _registrationDetailsKey.currentState!
-          .saveForUser(user.id);
+      await _registrationDetailsKey.currentState!.saveForUser(user.id);
 
       // Submit the academic information.
       await supabase.rpc(
         'submit_student_profile',
         params: {
-          'p_student_number':
-              _studentNumberController.text.trim(),
+          'p_student_number': _studentNumberController.text.trim(),
           'p_program': _selectedProgram,
           'p_year_level': _yearLevel,
-          'p_section':
-              _sectionController.text.trim().isEmpty
-                  ? null
-                  : _sectionController.text.trim(),
+          'p_section': _sectionController.text.trim().isEmpty
+              ? null
+              : _sectionController.text.trim(),
           'p_department_id': _collegeId,
         },
       );
@@ -185,9 +174,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
         ),
       );
     } catch (error) {
-      _showMessage(
-        'Unable to save student profile: $error',
-      );
+      _showMessage('Unable to save student profile: $error');
     } finally {
       if (mounted) {
         setState(() {
@@ -213,15 +200,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
         children: [
           Text(
             'Unable to load colleges: $_collegeError',
-            style: const TextStyle(
-              color: Colors.red,
-              fontSize: 13,
-            ),
+            style: const TextStyle(color: Colors.red, fontSize: 13),
           ),
-          TextButton(
-            onPressed: _loadColleges,
-            child: const Text('RETRY'),
-          ),
+          TextButton(onPressed: _loadColleges, child: const Text('RETRY')),
         ],
       );
     }
@@ -264,10 +245,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     if (_collegeId == null) {
       return const Text(
         'Select a college first to view its academic programs.',
-        style: TextStyle(
-          color: Colors.grey,
-          fontSize: 13,
-        ),
+        style: TextStyle(color: Colors.grey, fontSize: 13),
       );
     }
 
@@ -286,10 +264,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
         children: [
           Text(
             'Unable to load programs: $_programError',
-            style: const TextStyle(
-              color: Colors.red,
-              fontSize: 13,
-            ),
+            style: const TextStyle(color: Colors.red, fontSize: 13),
           ),
           TextButton(
             onPressed: () => _loadPrograms(_collegeId!),
@@ -319,11 +294,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
 
         return DropdownMenuItem<String>(
           value: name,
-          child: Text(
-            name,
-            overflow: TextOverflow.ellipsis,
-            maxLines: 2,
-          ),
+          child: Text(name, overflow: TextOverflow.ellipsis, maxLines: 2),
         );
       }).toList(),
       onChanged: _saving
@@ -345,10 +316,10 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Student Information'),
-        backgroundColor: const Color(0xFF174A73),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         automaticallyImplyLeading: false,
       ),
@@ -370,7 +341,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                       const Icon(
                         Icons.school_outlined,
                         size: 55,
-                        color: Color(0xFF174A73),
+                        color: AppColors.primary,
                       ),
 
                       const SizedBox(height: 12),
@@ -381,7 +352,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF174A73),
+                          color: AppColors.primary,
                         ),
                       ),
 
@@ -396,9 +367,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                       const SizedBox(height: 28),
 
                       // CONTACT NUMBER AND PROFILE PHOTO
-                      RegistrationDetailsSection(
-                        key: _registrationDetailsKey,
-                      ),
+                      RegistrationDetailsSection(key: _registrationDetailsKey),
 
                       const SizedBox(height: 28),
 
@@ -411,7 +380,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF174A73),
+                          color: AppColors.primary,
                         ),
                       ),
 
@@ -426,8 +395,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                           border: OutlineInputBorder(),
                         ),
                         validator: (value) {
-                          if (value == null ||
-                              value.trim().isEmpty) {
+                          if (value == null || value.trim().isEmpty) {
                             return 'Enter your student number.';
                           }
 
@@ -490,26 +458,23 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                       const SizedBox(height: 24),
 
                       ElevatedButton(
-                        onPressed: _saving ||
+                        onPressed:
+                            _saving ||
                                 _loadingColleges ||
                                 _collegeError != null ||
                                 _colleges.isEmpty
                             ? null
                             : _submitProfile,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF174A73),
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 16,
-                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
                         ),
                         child: _saving
                             ? const CircularProgressIndicator(
                                 color: Colors.white,
                               )
-                            : const Text(
-                                'SUBMIT STUDENT PROFILE',
-                              ),
+                            : const Text('SUBMIT STUDENT PROFILE'),
                       ),
 
                       const SizedBox(height: 12),
@@ -517,10 +482,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                       const Text(
                         'Your information will be reviewed by the library administrator. Submission does not automatically activate your account.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
+                        style: TextStyle(fontSize: 12, color: Colors.grey),
                       ),
                     ],
                   ),
@@ -561,11 +523,9 @@ class AccountStatusScreen extends StatelessWidget {
     } catch (error) {
       if (!context.mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Sign out failed: $error'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Sign out failed: $error')));
     }
   }
 
@@ -574,7 +534,7 @@ class AccountStatusScreen extends StatelessWidget {
     final isPending = accountStatus == 'pending';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
+      backgroundColor: AppColors.background,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -593,22 +553,18 @@ class AccountStatusScreen extends StatelessWidget {
                           ? Icons.hourglass_top
                           : Icons.verified_user_outlined,
                       size: 65,
-                      color: isPending
-                          ? Colors.orange
-                          : Colors.green,
+                      color: isPending ? Colors.orange : Colors.green,
                     ),
 
                     const SizedBox(height: 20),
 
                     Text(
-                      isPending
-                          ? 'Account Pending Approval'
-                          : 'Account Active',
+                      isPending ? 'Account Pending Approval' : 'Account Active',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF174A73),
+                        color: AppColors.primary,
                       ),
                     ),
 
@@ -619,19 +575,14 @@ class AccountStatusScreen extends StatelessWidget {
                           ? 'Your $role account information has been received. Please wait for the library administrator to review and approve your account.'
                           : 'Your account is active. The role-based dashboard will be available in the next development step.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.grey,
-                        height: 1.5,
-                      ),
+                      style: const TextStyle(color: Colors.grey, height: 1.5),
                     ),
 
                     const SizedBox(height: 12),
 
                     Text(
                       'Account type: $role',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
 
                     const SizedBox(height: 24),

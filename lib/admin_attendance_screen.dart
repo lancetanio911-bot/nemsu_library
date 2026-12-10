@@ -5,13 +5,15 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import 'supabase_config.dart';
+import 'core/app_colors.dart';
+import 'core/formatters.dart';
+import 'core/ui_helpers.dart';
 
 class AdminAttendanceScreen extends StatefulWidget {
   const AdminAttendanceScreen({super.key});
 
   @override
-  State<AdminAttendanceScreen> createState() =>
-      _AdminAttendanceScreenState();
+  State<AdminAttendanceScreen> createState() => _AdminAttendanceScreenState();
 }
 
 class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
@@ -70,23 +72,9 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
     return _text(dept?['department_name'], '—');
   }
 
-  String _formatDate(dynamic value) {
-    if (value == null) return '—';
-    final date = DateTime.tryParse(value.toString());
-    if (date == null) return '—';
-    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-  }
+  String _formatDate(dynamic value) => formatIsoDate(value, fallback: '—');
 
-  String _formatDateTime(dynamic value) {
-    if (value == null) return '—';
-    final date = DateTime.tryParse(value.toString());
-    if (date == null) return '—';
-    final local = date.toLocal();
-    final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
-    final minute = local.minute.toString().padLeft(2, '0');
-    final period = local.hour >= 12 ? 'PM' : 'AM';
-    return '${local.month}/${local.day}/${local.year} $hour:$minute $period';
-  }
+  String _formatDateTime(dynamic value) => formatDateTime(value, fallback: '—');
 
   Color _statusColor(String status) {
     switch (status) {
@@ -105,9 +93,7 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    showAppMessage(context, message);
   }
 
   Future<void> _loadAttendance() async {
@@ -216,7 +202,9 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
       }
 
       if (_dateRange != null) {
-        final parsed = DateTime.tryParse(record['visit_date']?.toString() ?? '');
+        final parsed = DateTime.tryParse(
+          record['visit_date']?.toString() ?? '',
+        );
         if (parsed == null) return false;
         final d = DateTime(parsed.year, parsed.month, parsed.day);
         final start = DateTime(
@@ -249,15 +237,16 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
     }).toList();
   }
 
-  int get _currentlyInsideCount => _records
-      .where((r) => r['attendance_status'] == 'open')
-      .length;
+  int get _currentlyInsideCount =>
+      _records.where((r) => r['attendance_status'] == 'open').length;
 
   int get _todayVisitsCount {
     final now = DateTime.now();
     final todayKey =
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    return _records.where((r) => _formatDate(r['visit_date']) == todayKey).length;
+    return _records
+        .where((r) => _formatDate(r['visit_date']) == todayKey)
+        .length;
   }
 
   Future<void> _manualTimeOut(Map<String, dynamic> record) async {
@@ -366,10 +355,7 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
     }
   }
 
-  String _csvEscape(String value) {
-    final escaped = value.replaceAll('"', '""');
-    return '"$escaped"';
-  }
+  String _csvEscape(String value) => csvEscape(value);
 
   Future<void> _copyCsvReport() async {
     final rows = _filteredRecords;
@@ -433,10 +419,7 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
           build: (context) => [
             pw.Text(
               'NEMSU Library Attendance Report',
-              style: pw.TextStyle(
-                fontSize: 18,
-                fontWeight: pw.FontWeight.bold,
-              ),
+              style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 4),
             pw.Text(
@@ -481,12 +464,7 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
     }
   }
 
-  Widget _summaryCard(
-    String label,
-    String value,
-    IconData icon,
-    Color color,
-  ) {
+  Widget _summaryCard(String label, String value, IconData icon, Color color) {
     return Expanded(
       child: Card(
         child: Padding(
@@ -548,9 +526,18 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                   value: _statusFilter,
                   items: const [
                     DropdownMenuItem(value: 'all', child: Text('All Statuses')),
-                    DropdownMenuItem(value: 'open', child: Text('Inside (Open)')),
-                    DropdownMenuItem(value: 'completed', child: Text('Completed')),
-                    DropdownMenuItem(value: 'incomplete', child: Text('Incomplete')),
+                    DropdownMenuItem(
+                      value: 'open',
+                      child: Text('Inside (Open)'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'completed',
+                      child: Text('Completed'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'incomplete',
+                      child: Text('Incomplete'),
+                    ),
                     DropdownMenuItem(value: 'voided', child: Text('Voided')),
                   ],
                   onChanged: (value) {
@@ -630,13 +617,19 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                       const SizedBox(height: 2),
                       Text(
                         '${_text(user?['role'], 'user').toUpperCase()} • ${_departmentName(user)}',
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(20),
@@ -696,10 +689,10 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
     final filtered = _filteredRecords;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Attendance Logs & Reports'),
-        backgroundColor: const Color(0xFF174A73),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -745,7 +738,7 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                   'Filtered Results',
                   '${filtered.length}',
                   Icons.filter_list,
-                  const Color(0xFF174A73),
+                  AppColors.primary,
                 ),
               ],
             ),
@@ -763,7 +756,11 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [
-                      const Icon(Icons.error_outline, color: Colors.red, size: 40),
+                      const Icon(
+                        Icons.error_outline,
+                        color: Colors.red,
+                        size: 40,
+                      ),
                       const SizedBox(height: 10),
                       const Text(
                         'Unable to load attendance logs.',

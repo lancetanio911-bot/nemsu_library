@@ -1,19 +1,19 @@
-
 import 'package:flutter/material.dart';
 
 import 'auth_screen.dart';
 import 'supabase_config.dart';
+import 'core/app_colors.dart';
+import 'core/formatters.dart';
+import 'core/ui_helpers.dart';
 
 class FacultyDashboardScreen extends StatefulWidget {
   const FacultyDashboardScreen({super.key});
 
   @override
-  State<FacultyDashboardScreen> createState() =>
-      _FacultyDashboardScreenState();
+  State<FacultyDashboardScreen> createState() => _FacultyDashboardScreenState();
 }
 
-class _FacultyDashboardScreenState
-    extends State<FacultyDashboardScreen> {
+class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
   Map<String, dynamic>? _userProfile;
   Map<String, dynamic>? _facultyProfile;
 
@@ -41,10 +41,7 @@ class _FacultyDashboardScreenState
   // DATA HELPERS
   // =========================================================
 
-  String _displayText(
-    dynamic value, [
-    String fallback = 'Not provided',
-  ]) {
+  String _displayText(dynamic value, [String fallback = 'Not provided']) {
     if (value == null || value.toString().trim().isEmpty) {
       return fallback;
     }
@@ -53,11 +50,9 @@ class _FacultyDashboardScreenState
   }
 
   String get _facultyName {
-    final firstName =
-        _displayText(_userProfile?['first_name'], '');
+    final firstName = _displayText(_userProfile?['first_name'], '');
 
-    final lastName =
-        _displayText(_userProfile?['last_name'], '');
+    final lastName = _displayText(_userProfile?['last_name'], '');
 
     final name = '$firstName $lastName'.trim();
 
@@ -84,8 +79,7 @@ class _FacultyDashboardScreenState
 
       if (visitDate == null) return false;
 
-      return visitDate.year == now.year &&
-          visitDate.month == now.month;
+      return visitDate.year == now.year && visitDate.month == now.month;
     }).length;
   }
 
@@ -95,36 +89,11 @@ class _FacultyDashboardScreenState
     }).length;
   }
 
-  String _formatDate(dynamic value) {
-    if (value == null) return 'Not available';
+  String _formatDate(dynamic value) =>
+      formatDate(value, fallback: 'Not available');
 
-    final date = DateTime.tryParse(value.toString());
-
-    if (date == null) return 'Not available';
-
-    return '${date.month}/${date.day}/${date.year}';
-  }
-
-  String _formatDateTime(dynamic value) {
-    if (value == null) return 'Not recorded';
-
-    final date = DateTime.tryParse(value.toString());
-
-    if (date == null) return 'Not recorded';
-
-    final local = date.toLocal();
-
-    final hour = local.hour % 12 == 0
-        ? 12
-        : local.hour % 12;
-
-    final minute = local.minute.toString().padLeft(2, '0');
-
-    final period = local.hour >= 12 ? 'PM' : 'AM';
-
-    return '${local.month}/${local.day}/${local.year} '
-        '$hour:$minute $period';
-  }
+  String _formatDateTime(dynamic value) =>
+      formatDateTime(value, fallback: 'Not recorded');
 
   Color _attendanceColor(String status) {
     switch (status) {
@@ -143,10 +112,7 @@ class _FacultyDashboardScreenState
 
   void _showMessage(String message) {
     if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    showAppMessage(context, message);
   }
 
   // =========================================================
@@ -164,9 +130,7 @@ class _FacultyDashboardScreenState
       final user = supabase.auth.currentUser;
 
       if (user == null) {
-        throw Exception(
-          'No active session. Please sign in again.',
-        );
+        throw Exception('No active session. Please sign in again.');
       }
 
       // Retrieve the authenticated user's account.
@@ -191,9 +155,7 @@ class _FacultyDashboardScreenState
       // Ensure that only active faculty members use this screen.
       if (profile['role'] != 'faculty' ||
           profile['account_status'] != 'active') {
-        throw Exception(
-          'Faculty dashboard access is not authorized.',
-        );
+        throw Exception('Faculty dashboard access is not authorized.');
       }
 
       // Retrieve faculty employment information.
@@ -204,9 +166,7 @@ class _FacultyDashboardScreenState
           .maybeSingle();
 
       if (facultyProfile == null) {
-        throw Exception(
-          'Faculty employment profile was not found.',
-        );
+        throw Exception('Faculty employment profile was not found.');
       }
 
       // Retrieve the assigned college.
@@ -221,8 +181,7 @@ class _FacultyDashboardScreenState
             .eq('id', departmentId)
             .maybeSingle();
 
-        loadedCollegeName =
-            college?['department_name']?.toString();
+        loadedCollegeName = college?['department_name']?.toString();
       }
 
       // Retrieve only this faculty member's attendance.
@@ -258,20 +217,13 @@ class _FacultyDashboardScreenState
       setState(() {
         _userProfile = Map<String, dynamic>.from(profile);
 
-        _facultyProfile =
-            Map<String, dynamic>.from(facultyProfile);
+        _facultyProfile = Map<String, dynamic>.from(facultyProfile);
 
         _collegeName = loadedCollegeName;
 
-        _attendance =
-            List<Map<String, dynamic>>.from(
-          attendanceResponse,
-        );
+        _attendance = List<Map<String, dynamic>>.from(attendanceResponse);
 
-        _notifications =
-            List<Map<String, dynamic>>.from(
-          notificationResponse,
-        );
+        _notifications = List<Map<String, dynamic>>.from(notificationResponse);
       });
     } catch (error) {
       if (!mounted) return;
@@ -316,9 +268,7 @@ class _FacultyDashboardScreenState
 
       await _loadDashboard();
     } catch (error) {
-      _showMessage(
-        'Unable to update notification: $error',
-      );
+      _showMessage('Unable to update notification: $error');
     } finally {
       if (mounted) {
         setState(() {
@@ -357,20 +307,9 @@ class _FacultyDashboardScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Colors.grey,
-            ),
-          ),
+          Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 3),
-          Text(
-            value,
-            style: const TextStyle(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -385,17 +324,11 @@ class _FacultyDashboardScreenState
           children: [
             const Row(
               children: [
-                Icon(
-                  Icons.person_outline,
-                  color: Color(0xFF174A73),
-                ),
+                Icon(Icons.person_outline, color: AppColors.primary),
                 SizedBox(width: 8),
                 Text(
                   'Faculty Information',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                 ),
               ],
             ),
@@ -404,16 +337,11 @@ class _FacultyDashboardScreenState
 
             _profileDetail('Full Name', _facultyName),
 
-            _profileDetail(
-              'Email',
-              _displayText(_userProfile?['email']),
-            ),
+            _profileDetail('Email', _displayText(_userProfile?['email'])),
 
             _profileDetail(
               'Employee Number',
-              _displayText(
-                _facultyProfile?['employee_number'],
-              ),
+              _displayText(_facultyProfile?['employee_number']),
             ),
 
             _profileDetail(
@@ -421,16 +349,11 @@ class _FacultyDashboardScreenState
               _displayText(_facultyProfile?['position']),
             ),
 
-            _profileDetail(
-              'College',
-              _displayText(_collegeName),
-            ),
+            _profileDetail('College', _displayText(_collegeName)),
 
             _profileDetail(
               'Account Status',
-              _displayText(
-                _userProfile?['account_status'],
-              ).toUpperCase(),
+              _displayText(_userProfile?['account_status']).toUpperCase(),
             ),
           ],
         ),
@@ -442,42 +365,27 @@ class _FacultyDashboardScreenState
   // ATTENDANCE SUMMARY
   // =========================================================
 
-  Widget _summaryCard(
-    String title,
-    String value,
-    IconData icon,
-    Color color,
-  ) {
+  Widget _summaryCard(String title, String value, IconData icon, Color color) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              icon,
-              color: color,
-              size: 30,
-            ),
+            Icon(icon, color: color, size: 30),
 
             const SizedBox(height: 12),
 
             Text(
               value,
-              style: const TextStyle(
-                fontSize: 27,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 27, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 4),
 
             Text(
               title,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Colors.grey,
-              ),
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
           ],
         ),
@@ -491,10 +399,7 @@ class _FacultyDashboardScreenState
       children: [
         const Text(
           'Attendance Overview',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
 
         const SizedBox(height: 12),
@@ -539,10 +444,7 @@ class _FacultyDashboardScreenState
           children: [
             const Text(
               'Recent Attendance History',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
             ),
 
             const Divider(height: 24),
@@ -553,17 +455,11 @@ class _FacultyDashboardScreenState
                 child: Center(
                   child: Column(
                     children: [
-                      Icon(
-                        Icons.history,
-                        size: 40,
-                        color: Colors.grey,
-                      ),
+                      Icon(Icons.history, size: 40, color: Colors.grey),
                       SizedBox(height: 8),
                       Text(
                         'No attendance records yet.',
-                        style: TextStyle(
-                          color: Colors.grey,
-                        ),
+                        style: TextStyle(color: Colors.grey),
                       ),
                     ],
                   ),
@@ -571,9 +467,7 @@ class _FacultyDashboardScreenState
               )
             else
               ..._attendance.take(10).map((record) {
-                final status = _displayText(
-                  record['attendance_status'],
-                );
+                final status = _displayText(record['attendance_status']);
 
                 final color = _attendanceColor(status);
 
@@ -583,14 +477,11 @@ class _FacultyDashboardScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        mainAxisAlignment:
-                            MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
                             _formatDate(record['visit_date']),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
 
                           Container(
@@ -616,15 +507,11 @@ class _FacultyDashboardScreenState
 
                       const SizedBox(height: 8),
 
-                      Text(
-                        'Time-In: ${_formatDateTime(record['time_in'])}',
-                      ),
+                      Text('Time-In: ${_formatDateTime(record['time_in'])}'),
 
                       const SizedBox(height: 4),
 
-                      Text(
-                        'Time-Out: ${_formatDateTime(record['time_out'])}',
-                      ),
+                      Text('Time-Out: ${_formatDateTime(record['time_out'])}'),
 
                       if (record['remarks'] != null &&
                           record['remarks'].toString().isNotEmpty) ...[
@@ -649,7 +536,6 @@ class _FacultyDashboardScreenState
     );
   }
 
-
   // =========================================================
   // NOTIFICATIONS
   // =========================================================
@@ -666,21 +552,14 @@ class _FacultyDashboardScreenState
                 const Expanded(
                   child: Text(
                     'Notifications',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                 ),
 
                 if (_unreadNotifications > 0)
                   Badge(
-                    label: Text(
-                      _unreadNotifications.toString(),
-                    ),
-                    child: const Icon(
-                      Icons.notifications_outlined,
-                    ),
+                    label: Text(_unreadNotifications.toString()),
+                    child: const Icon(Icons.notifications_outlined),
                   ),
               ],
             ),
@@ -693,9 +572,7 @@ class _FacultyDashboardScreenState
                 child: Center(
                   child: Text(
                     'No notifications available.',
-                    style: TextStyle(
-                      color: Colors.grey,
-                    ),
+                    style: TextStyle(color: Colors.grey),
                   ),
                 ),
               )
@@ -703,11 +580,9 @@ class _FacultyDashboardScreenState
               ..._notifications.take(10).map((notification) {
                 final isRead = notification['is_read'] == true;
 
-                final notificationId =
-                    notification['id']?.toString();
+                final notificationId = notification['id']?.toString();
 
-                final isProcessing =
-                    notificationId == _markingNotificationId;
+                final isProcessing = notificationId == _markingNotificationId;
 
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -716,17 +591,13 @@ class _FacultyDashboardScreenState
                     isRead
                         ? Icons.notifications_none
                         : Icons.notifications_active,
-                    color: isRead
-                        ? Colors.grey
-                        : const Color(0xFF174A73),
+                    color: isRead ? Colors.grey : AppColors.primary,
                   ),
 
                   title: Text(
                     _displayText(notification['title']),
                     style: TextStyle(
-                      fontWeight: isRead
-                          ? FontWeight.normal
-                          : FontWeight.bold,
+                      fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
                     ),
                   ),
 
@@ -735,9 +606,7 @@ class _FacultyDashboardScreenState
                     children: [
                       const SizedBox(height: 5),
 
-                      Text(
-                        _displayText(notification['message']),
-                      ),
+                      Text(_displayText(notification['message'])),
 
                       const SizedBox(height: 5),
 
@@ -754,25 +623,18 @@ class _FacultyDashboardScreenState
                   trailing: isRead
                       ? null
                       : isProcessing
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : IconButton(
-                              tooltip: 'Mark as read',
-                              icon: const Icon(
-                                Icons.done,
-                                color: Colors.green,
-                              ),
-                              onPressed: () {
-                                _markNotificationAsRead(
-                                  notification,
-                                );
-                              },
-                            ),
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : IconButton(
+                          tooltip: 'Mark as read',
+                          icon: const Icon(Icons.done, color: Colors.green),
+                          onPressed: () {
+                            _markNotificationAsRead(notification);
+                          },
+                        ),
                 );
               }),
           ],
@@ -788,11 +650,11 @@ class _FacultyDashboardScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
+      backgroundColor: AppColors.background,
 
       appBar: AppBar(
         title: const Text('Faculty Dashboard'),
-        backgroundColor: const Color(0xFF174A73),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
 
         actions: [
@@ -818,103 +680,87 @@ class _FacultyDashboardScreenState
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: const [
                   SizedBox(height: 250),
-                  Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  Center(child: CircularProgressIndicator()),
                 ],
               )
             : _error != null
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(24),
-                    children: [
-                      const SizedBox(height: 100),
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(24),
+                children: [
+                  const SizedBox(height: 100),
 
-                      const Icon(
-                        Icons.error_outline,
-                        color: Colors.red,
-                        size: 55,
-                      ),
+                  const Icon(Icons.error_outline, color: Colors.red, size: 55),
 
-                      const SizedBox(height: 15),
+                  const SizedBox(height: 15),
 
-                      const Text(
-                        'Unable to load faculty dashboard.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      Center(
-                        child: ElevatedButton(
-                          onPressed: _loadDashboard,
-                          child: const Text('TRY AGAIN'),
-                        ),
-                      ),
-                    ],
-                  )
-                : ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(20),
-
-                    children: [
-                      Text(
-                        'Welcome, $_facultyName!',
-                        style: const TextStyle(
-                          fontSize: 23,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF174A73),
-                        ),
-                      ),
-
-                      const SizedBox(height: 6),
-
-                      const Text(
-                        'Your faculty account and library attendance overview.',
-                        style: TextStyle(
-                          color: Colors.grey,
-                        ),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      _buildProfileCard(),
-
-                      const SizedBox(height: 20),
-
-                      _buildAttendanceSummary(),
-
-                      const SizedBox(height: 20),
-
-                      _buildAttendanceHistory(),
-
-                      const SizedBox(height: 20),
-
-                      _buildNotifications(),
-
-                      const SizedBox(height: 24),
-
-                      const Center(
-                        child: Text(
-                          'NEMSU – Lianga Campus',
-                          style: TextStyle(
-                            color: Colors.grey,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
+                  const Text(
+                    'Unable to load faculty dashboard.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontWeight: FontWeight.bold),
                   ),
+
+                  const SizedBox(height: 10),
+
+                  Text(_error!, textAlign: TextAlign.center),
+
+                  const SizedBox(height: 20),
+
+                  Center(
+                    child: ElevatedButton(
+                      onPressed: _loadDashboard,
+                      child: const Text('TRY AGAIN'),
+                    ),
+                  ),
+                ],
+              )
+            : ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(20),
+
+                children: [
+                  Text(
+                    'Welcome, $_facultyName!',
+                    style: const TextStyle(
+                      fontSize: 23,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+
+                  const SizedBox(height: 6),
+
+                  const Text(
+                    'Your faculty account and library attendance overview.',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  _buildProfileCard(),
+
+                  const SizedBox(height: 20),
+
+                  _buildAttendanceSummary(),
+
+                  const SizedBox(height: 20),
+
+                  _buildAttendanceHistory(),
+
+                  const SizedBox(height: 20),
+
+                  _buildNotifications(),
+
+                  const SizedBox(height: 24),
+
+                  const Center(
+                    child: Text(
+                      'NEMSU – Lianga Campus',
+                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }

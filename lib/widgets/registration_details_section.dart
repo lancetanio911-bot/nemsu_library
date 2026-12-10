@@ -1,4 +1,3 @@
-
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -6,6 +5,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../supabase_config.dart';
+import '../core/app_colors.dart';
+import '../core/ui_helpers.dart';
 
 class RegistrationDetailsSection extends StatefulWidget {
   const RegistrationDetailsSection({super.key});
@@ -57,19 +58,14 @@ class RegistrationDetailsSectionState
 
   void _showMessage(String message) {
     if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    showAppMessage(context, message);
   }
 
   Future<void> saveForUser(String userId) async {
     final contactNumber = _contactNumberController.text.trim();
 
     if (contactNumber.length < 7 || contactNumber.length > 20) {
-      throw Exception(
-        'Contact number must contain 7 to 20 characters.',
-      );
+      throw Exception('Contact number must contain 7 to 20 characters.');
     }
 
     if (_selectedPhoto == null || _photoBytes == null) {
@@ -81,22 +77,19 @@ class RegistrationDetailsSectionState
     });
 
     try {
-      final extension =
-          _selectedPhoto!.name.split('.').last.toLowerCase();
+      final extension = _selectedPhoto!.name.split('.').last.toLowerCase();
 
       final allowedExtensions = ['jpg', 'jpeg', 'png', 'webp'];
 
       if (!allowedExtensions.contains(extension)) {
-        throw Exception(
-          'Please select a JPG, JPEG, PNG, or WEBP image.',
-        );
+        throw Exception('Please select a JPG, JPEG, PNG, or WEBP image.');
       }
 
       final mimeType = extension == 'png'
           ? 'image/png'
           : extension == 'webp'
-              ? 'image/webp'
-              : 'image/jpeg';
+          ? 'image/webp'
+          : 'image/jpeg';
 
       final fileName =
           'registration_${DateTime.now().millisecondsSinceEpoch}.$extension';
@@ -110,10 +103,7 @@ class RegistrationDetailsSectionState
           .uploadBinary(
             filePath,
             _photoBytes!,
-            fileOptions: FileOptions(
-              contentType: mimeType,
-              upsert: false,
-            ),
+            fileOptions: FileOptions(contentType: mimeType, upsert: false),
           );
 
       await supabase.rpc(
@@ -142,7 +132,7 @@ class RegistrationDetailsSectionState
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF174A73),
+            color: AppColors.primary,
           ),
         ),
 
@@ -180,7 +170,7 @@ class RegistrationDetailsSectionState
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF174A73),
+            color: AppColors.primary,
           ),
         ),
 
@@ -188,11 +178,7 @@ class RegistrationDetailsSectionState
 
         const Text(
           'Select a clear, recent 1×1 profile picture. JPG, PNG, and WEBP images are supported.',
-          style: TextStyle(
-            fontSize: 13,
-            color: Colors.grey,
-            height: 1.4,
-          ),
+          style: TextStyle(fontSize: 13, color: Colors.grey, height: 1.4),
         ),
 
         const SizedBox(height: 16),
@@ -202,12 +188,9 @@ class RegistrationDetailsSectionState
             width: 130,
             height: 130,
             decoration: BoxDecoration(
-              border: Border.all(
-                color: const Color(0xFF174A73),
-                width: 1.5,
-              ),
+              border: Border.all(color: AppColors.primary, width: 1.5),
               borderRadius: BorderRadius.circular(8),
-              color: const Color(0xFFF3F6FA),
+              color: AppColors.background,
             ),
             clipBehavior: Clip.antiAlias,
             child: _photoBytes != null
@@ -217,11 +200,7 @@ class RegistrationDetailsSectionState
                     width: 130,
                     height: 130,
                   )
-                : const Icon(
-                    Icons.person,
-                    size: 75,
-                    color: Colors.grey,
-                  ),
+                : const Icon(Icons.person, size: 75, color: Colors.grey),
           ),
         ),
 
@@ -242,10 +221,7 @@ class RegistrationDetailsSectionState
           Text(
             _selectedPhoto!.name,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Colors.grey,
-            ),
+            style: const TextStyle(fontSize: 12, color: Colors.grey),
           ),
         ],
 
@@ -256,10 +232,7 @@ class RegistrationDetailsSectionState
           const Text(
             'Uploading profile photo...',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey,
-            ),
+            style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
         ],
       ],

@@ -1,22 +1,18 @@
-
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'auth_screen.dart';
 import 'services/library_identifier_service.dart';
 import 'supabase_config.dart';
+import 'core/app_colors.dart';
 
-enum ScannerMode {
-  student,
-  faculty,
-}
+enum ScannerMode { student, faculty }
 
 class AdminScannerScreen extends StatefulWidget {
   const AdminScannerScreen({super.key});
 
   @override
-  State<AdminScannerScreen> createState() =>
-      _AdminScannerScreenState();
+  State<AdminScannerScreen> createState() => _AdminScannerScreenState();
 }
 
 class _AdminScannerScreenState extends State<AdminScannerScreen> {
@@ -68,9 +64,7 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
         : 'Position the faculty QR code inside the scanning area.';
   }
 
-  Future<void> _handleDetection(
-    BarcodeCapture capture,
-  ) async {
+  Future<void> _handleDetection(BarcodeCapture capture) async {
     if (_isHandlingDetection || !mounted) return;
 
     Barcode? detectedBarcode;
@@ -113,9 +107,7 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
       debugPrint('Scanner processing error: $error');
 
       if (mounted) {
-        await _showErrorDialog(
-          'Unable to process the detected code.',
-        );
+        await _showErrorDialog('Unable to process the detected code.');
       }
     } finally {
       if (mounted) {
@@ -141,10 +133,7 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
 
       if (!mounted) return;
 
-      await _showAttendanceResult(
-        result,
-        format,
-      );
+      await _showAttendanceResult(result, format);
     } catch (error) {
       debugPrint('Attendance processing failed: $error');
 
@@ -173,31 +162,21 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
     final String fullName = [
       result.firstName,
       result.lastName,
-    ].where((name) => name != null && name.trim().isNotEmpty)
-        .join(' ');
+    ].where((name) => name != null && name.trim().isNotEmpty).join(' ');
 
     final IconData resultIcon = isSuccess
         ? Icons.check_circle_outline
         : Icons.error_outline;
 
-    final Color resultColor = isSuccess
-        ? Colors.green
-        : Colors.red;
+    final Color resultColor = isSuccess ? Colors.green : Colors.red;
 
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
         return AlertDialog(
-          icon: Icon(
-            resultIcon,
-            color: resultColor,
-            size: 52,
-          ),
-          title: Text(
-            actionTitle,
-            textAlign: TextAlign.center,
-          ),
+          icon: Icon(resultIcon, color: resultColor, size: 52),
+          title: Text(actionTitle, textAlign: TextAlign.center),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -212,37 +191,24 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
                 ),
                 const SizedBox(height: 5),
               ],
-              if (result.role != null &&
-                  result.role!.isNotEmpty) ...[
+              if (result.role != null && result.role!.isNotEmpty) ...[
                 Text(
                   result.role!.toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey,
-                  ),
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
                 const SizedBox(height: 12),
               ],
-              Text(
-                result.message,
-                textAlign: TextAlign.center,
-              ),
+              Text(result.message, textAlign: TextAlign.center),
               const SizedBox(height: 12),
               Text(
                 'Format: ${format.name}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey,
-                ),
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
               ),
               if (result.attendanceId != null) ...[
                 const SizedBox(height: 5),
                 Text(
                   'Attendance ID: ${result.attendanceId}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey,
-                  ),
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ],
             ],
@@ -265,16 +231,9 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          icon: const Icon(
-            Icons.error_outline,
-            color: Colors.red,
-            size: 48,
-          ),
+          icon: const Icon(Icons.error_outline, color: Colors.red, size: 48),
           title: const Text('Processing Error'),
-          content: Text(
-            message,
-            textAlign: TextAlign.center,
-          ),
+          content: Text(message, textAlign: TextAlign.center),
           actions: [
             FilledButton(
               onPressed: () {
@@ -288,9 +247,7 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
     );
   }
 
-  Future<void> _changeScannerMode(
-    ScannerMode mode,
-  ) async {
+  Future<void> _changeScannerMode(ScannerMode mode) async {
     if (_scannerMode == mode || !mounted) return;
 
     setState(() {
@@ -335,9 +292,7 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
             controller: _controller,
             onDetect: _handleDetection,
             onDetectError: (error, stackTrace) {
-              debugPrint(
-                'Scanner detection error: $error',
-              );
+              debugPrint('Scanner detection error: $error');
             },
           ),
           IgnorePointer(
@@ -355,20 +310,14 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
           Positioned(
             bottom: 20,
             child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 9,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
               decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: 0.65),
                 borderRadius: BorderRadius.circular(30),
               ),
               child: const Text(
                 'Align code within the frame',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: Colors.white, fontSize: 12),
               ),
             ),
           ),
@@ -399,19 +348,19 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Sign out failed: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Sign out failed: $error')));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Attendance Scanner'),
-        backgroundColor: const Color(0xFF174A73),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -430,7 +379,7 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
               style: TextStyle(
                 fontSize: 23,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF174A73),
+                color: AppColors.primary,
               ),
             ),
             const SizedBox(height: 6),
@@ -453,7 +402,7 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
                       _scannerMode == ScannerMode.student
                           ? Icons.badge_outlined
                           : Icons.qr_code_2,
-                      color: const Color(0xFF174A73),
+                      color: AppColors.primary,
                       size: 38,
                     ),
                     const SizedBox(height: 10),
@@ -468,10 +417,7 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
                     Text(
                       _scannerDescription,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.grey,
-                        fontSize: 13,
-                      ),
+                      style: const TextStyle(color: Colors.grey, fontSize: 13),
                     ),
                   ],
                 ),
@@ -480,10 +426,7 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
 
             const SizedBox(height: 18),
 
-            SizedBox(
-              height: 330,
-              child: _buildScannerFrame(),
-            ),
+            SizedBox(height: 330, child: _buildScannerFrame()),
 
             const SizedBox(height: 18),
 
@@ -500,10 +443,7 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
               'Faculty accounts use registered QR codes. '
               'Valid scans are processed by the attendance system.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey,
-              ),
+              style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
           ],
         ),

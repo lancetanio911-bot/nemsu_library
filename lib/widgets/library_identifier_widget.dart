@@ -1,12 +1,8 @@
-
 import 'package:barcode_widget/barcode_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-enum LibraryIdentifierDisplayType {
-  studentBarcode,
-  facultyQr,
-}
+enum LibraryIdentifierDisplayType { studentBarcode, facultyQr }
 
 class LibraryIdentifierWidget extends StatelessWidget {
   final String identifier;
@@ -30,9 +26,7 @@ class LibraryIdentifierWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (identifier.isEmpty) {
-      return const Center(
-        child: Text('Identifier is unavailable.'),
-      );
+      return const Center(child: Text('Identifier is unavailable.'));
     }
 
     return Column(
@@ -42,9 +36,7 @@ class LibraryIdentifierWidget extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
-              _isStudentBarcode
-                  ? 'STUDENT BARCODE'
-                  : 'FACULTY QR CODE',
+              _isStudentBarcode ? 'STUDENT BARCODE' : 'FACULTY QR CODE',
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
@@ -85,10 +77,7 @@ class LibraryIdentifierWidget extends StatelessWidget {
                 ? 'Scan this barcode for library attendance.'
                 : 'Present this QR code for library attendance.',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 11,
-              color: Colors.grey,
-            ),
+            style: const TextStyle(fontSize: 11, color: Colors.grey),
           ),
         ],
       ],

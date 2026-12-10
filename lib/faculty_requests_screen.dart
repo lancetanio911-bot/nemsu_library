@@ -1,18 +1,18 @@
-
 import 'package:flutter/material.dart';
 
 import 'supabase_config.dart';
+import 'core/app_colors.dart';
+import 'core/formatters.dart';
+import 'core/ui_helpers.dart';
 
 class FacultyRequestsScreen extends StatefulWidget {
   const FacultyRequestsScreen({super.key});
 
   @override
-  State<FacultyRequestsScreen> createState() =>
-      _FacultyRequestsScreenState();
+  State<FacultyRequestsScreen> createState() => _FacultyRequestsScreenState();
 }
 
-class _FacultyRequestsScreenState
-    extends State<FacultyRequestsScreen> {
+class _FacultyRequestsScreenState extends State<FacultyRequestsScreen> {
   List<Map<String, dynamic>> _requests = [];
   List<Map<String, dynamic>> _departments = [];
 
@@ -30,10 +30,7 @@ class _FacultyRequestsScreenState
   // HELPERS
   // =========================================================
 
-  String _text(
-    dynamic value, [
-    String fallback = 'Not provided',
-  ]) {
+  String _text(dynamic value, [String fallback = 'Not provided']) {
     if (value == null || value.toString().trim().isEmpty) {
       return fallback;
     }
@@ -41,17 +38,7 @@ class _FacultyRequestsScreenState
     return value.toString();
   }
 
-  String _formatDate(dynamic value) {
-    if (value == null) return 'Unknown';
-
-    final date = DateTime.tryParse(value.toString());
-
-    if (date == null) return 'Unknown';
-
-    final local = date.toLocal();
-
-    return '${local.month}/${local.day}/${local.year}';
-  }
+  String _formatDate(dynamic value) => formatDate(value, fallback: 'Unknown');
 
   String _applicantName(Map<String, dynamic> applicant) {
     final firstName = _text(applicant['first_name'], '');
@@ -64,10 +51,7 @@ class _FacultyRequestsScreenState
 
   void _showMessage(String message) {
     if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    showAppMessage(context, message);
   }
 
   // =========================================================
@@ -144,8 +128,7 @@ class _FacultyRequestsScreenState
             .maybeSingle();
 
         if (applicant != null) {
-          request['applicant'] =
-              Map<String, dynamic>.from(applicant);
+          request['applicant'] = Map<String, dynamic>.from(applicant);
 
           loadedRequests.add(request);
         }
@@ -154,8 +137,7 @@ class _FacultyRequestsScreenState
       if (!mounted) return;
 
       setState(() {
-        _departments =
-            List<Map<String, dynamic>>.from(departmentResponse);
+        _departments = List<Map<String, dynamic>>.from(departmentResponse);
 
         _requests = loadedRequests;
       });
@@ -178,16 +160,13 @@ class _FacultyRequestsScreenState
   // REVIEW DIALOG
   // =========================================================
 
-  Future<void> _openReviewDialog(
-    Map<String, dynamic> request,
-  ) async {
-    final applicant =
-        request['applicant'] as Map<String, dynamic>? ?? {};
+  Future<void> _openReviewDialog(Map<String, dynamic> request) async {
+    final applicant = request['applicant'] as Map<String, dynamic>? ?? {};
 
     final notesController = TextEditingController();
 
-    int? selectedDepartmentId =
-        (request['requested_department_id'] as num?)?.toInt();
+    int? selectedDepartmentId = (request['requested_department_id'] as num?)
+        ?.toInt();
 
     final availableDepartmentIds = _departments
         .map((item) => (item['id'] as num).toInt())
@@ -212,34 +191,23 @@ class _FacultyRequestsScreenState
                   children: [
                     const Text(
                       'Applicant Information',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
 
                     const Divider(),
 
                     _detail('Name', _applicantName(applicant)),
 
-                    _detail(
-                      'Email',
-                      _text(applicant['email']),
-                    ),
+                    _detail('Email', _text(applicant['email'])),
 
                     _detail(
                       'Employee Number',
                       _text(request['employee_number']),
                     ),
 
-                    _detail(
-                      'Position',
-                      _text(request['position']),
-                    ),
+                    _detail('Position', _text(request['position'])),
 
-                    _detail(
-                      'Submitted',
-                      _formatDate(request['submitted_at']),
-                    ),
+                    _detail('Submitted', _formatDate(request['submitted_at'])),
 
                     _detail(
                       'Account Role Before Approval',
@@ -255,9 +223,7 @@ class _FacultyRequestsScreenState
 
                     const Text(
                       'Assign College',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
 
                     const SizedBox(height: 8),
@@ -265,10 +231,7 @@ class _FacultyRequestsScreenState
                     if (_departments.isEmpty)
                       const Text(
                         'No departments are available. Add the official department records before approving this faculty application.',
-                        style: TextStyle(
-                          color: Colors.orange,
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: Colors.orange, fontSize: 13),
                       )
                     else
                       DropdownButton<int>(
@@ -277,11 +240,9 @@ class _FacultyRequestsScreenState
                         hint: const Text('Select department'),
                         items: _departments.map((department) {
                           return DropdownMenuItem<int>(
-                            value:
-                                (department['id'] as num).toInt(),
+                            value: (department['id'] as num).toInt(),
                             child: Text(
-                              department['department_name']
-                                  .toString(),
+                              department['department_name'].toString(),
                               overflow: TextOverflow.ellipsis,
                             ),
                           );
@@ -297,9 +258,7 @@ class _FacultyRequestsScreenState
 
                     const Text(
                       'Administrator Notes',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
 
                     const SizedBox(height: 8),
@@ -327,14 +286,11 @@ class _FacultyRequestsScreenState
 
                 OutlinedButton(
                   onPressed: () {
-                    Navigator.pop(
-                      dialogContext,
-                      {
-                        'decision': 'reject',
-                        'department_id': selectedDepartmentId,
-                        'notes': notesController.text.trim(),
-                      },
-                    );
+                    Navigator.pop(dialogContext, {
+                      'decision': 'reject',
+                      'department_id': selectedDepartmentId,
+                      'notes': notesController.text.trim(),
+                    });
                   },
                   child: const Text('REJECT'),
                 ),
@@ -343,14 +299,11 @@ class _FacultyRequestsScreenState
                   onPressed: selectedDepartmentId == null
                       ? null
                       : () {
-                          Navigator.pop(
-                            dialogContext,
-                            {
-                              'decision': 'approve',
-                              'department_id': selectedDepartmentId,
-                              'notes': notesController.text.trim(),
-                            },
-                          );
+                          Navigator.pop(dialogContext, {
+                            'decision': 'approve',
+                            'department_id': selectedDepartmentId,
+                            'notes': notesController.text.trim(),
+                          });
                         },
                   child: const Text('APPROVE'),
                 ),
@@ -379,20 +332,9 @@ class _FacultyRequestsScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Colors.grey,
-            ),
-          ),
+          Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 3),
-          Text(
-            value,
-            style: const TextStyle(
-              fontWeight: FontWeight.w500,
-            ),
-          ),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
         ],
       ),
     );
@@ -423,13 +365,10 @@ class _FacultyRequestsScreenState
         },
       );
 
-      final expectedStatus =
-          decision == 'approve' ? 'approved' : 'rejected';
+      final expectedStatus = decision == 'approve' ? 'approved' : 'rejected';
 
       if (result.toString() != expectedStatus) {
-        throw Exception(
-          'Unexpected review result: $result',
-        );
+        throw Exception('Unexpected review result: $result');
       }
 
       if (!mounted) return;
@@ -442,9 +381,7 @@ class _FacultyRequestsScreenState
 
       await _loadRequests();
     } catch (error) {
-      _showMessage(
-        'Unable to process faculty request: $error',
-      );
+      _showMessage('Unable to process faculty request: $error');
     } finally {
       if (mounted) {
         setState(() {
@@ -458,16 +395,12 @@ class _FacultyRequestsScreenState
   // REQUEST CARD
   // =========================================================
 
-  Widget _buildRequestCard(
-    Map<String, dynamic> request,
-  ) {
-    final applicant =
-        request['applicant'] as Map<String, dynamic>? ?? {};
+  Widget _buildRequestCard(Map<String, dynamic> request) {
+    final applicant = request['applicant'] as Map<String, dynamic>? ?? {};
 
     final requestId = (request['id'] as num).toInt();
 
-    final isProcessing =
-        _processingRequestId == requestId;
+    final isProcessing = _processingRequestId == requestId;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -479,45 +412,27 @@ class _FacultyRequestsScreenState
               contentPadding: EdgeInsets.zero,
 
               leading: const CircleAvatar(
-                backgroundColor: Color(0xFF174A73),
-                child: Icon(
-                  Icons.school,
-                  color: Colors.white,
-                ),
+                backgroundColor: AppColors.primary,
+                child: Icon(Icons.school, color: Colors.white),
               ),
 
               title: Text(
                 _applicantName(applicant),
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
 
-              subtitle: Text(
-                _text(applicant['email']),
-              ),
+              subtitle: Text(_text(applicant['email'])),
 
-              trailing: const Chip(
-                label: Text('PENDING'),
-              ),
+              trailing: const Chip(label: Text('PENDING')),
             ),
 
             const Divider(),
 
-            _detail(
-              'Employee Number',
-              _text(request['employee_number']),
-            ),
+            _detail('Employee Number', _text(request['employee_number'])),
 
-            _detail(
-              'Position',
-              _text(request['position']),
-            ),
+            _detail('Position', _text(request['position'])),
 
-            _detail(
-              'Submitted',
-              _formatDate(request['submitted_at']),
-            ),
+            _detail('Submitted', _formatDate(request['submitted_at'])),
 
             SizedBox(
               width: double.infinity,
@@ -529,15 +444,11 @@ class _FacultyRequestsScreenState
                     ? const SizedBox(
                         height: 18,
                         width: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.visibility_outlined),
                 label: Text(
-                  isProcessing
-                      ? 'PROCESSING...'
-                      : 'REVIEW FACULTY REQUEST',
+                  isProcessing ? 'PROCESSING...' : 'REVIEW FACULTY REQUEST',
                 ),
               ),
             ),
@@ -554,11 +465,11 @@ class _FacultyRequestsScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
+      backgroundColor: AppColors.background,
 
       appBar: AppBar(
         title: const Text('Faculty Access Requests'),
-        backgroundColor: const Color(0xFF174A73),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -579,7 +490,7 @@ class _FacultyRequestsScreenState
               style: TextStyle(
                 fontSize: 23,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF174A73),
+                color: AppColors.primary,
               ),
             ),
 
@@ -587,9 +498,7 @@ class _FacultyRequestsScreenState
 
             const Text(
               'Review faculty registration requests and verify employment information.',
-              style: TextStyle(
-                color: Colors.grey,
-              ),
+              style: TextStyle(color: Colors.grey),
             ),
 
             const SizedBox(height: 20),
@@ -601,16 +510,14 @@ class _FacultyRequestsScreenState
                   children: [
                     const Icon(
                       Icons.pending_actions,
-                      color: Color(0xFF174A73),
+                      color: AppColors.primary,
                       size: 36,
                     ),
                     const SizedBox(width: 14),
                     const Expanded(
                       child: Text(
                         'Pending Faculty Applications',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
                     Text(
@@ -618,7 +525,7 @@ class _FacultyRequestsScreenState
                       style: const TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF174A73),
+                        color: AppColors.primary,
                       ),
                     ),
                   ],
@@ -631,9 +538,7 @@ class _FacultyRequestsScreenState
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(32),
-                child: Center(
-                  child: CircularProgressIndicator(),
-                ),
+                child: Center(child: CircularProgressIndicator()),
               )
             else if (_error != null)
               Card(
@@ -649,15 +554,10 @@ class _FacultyRequestsScreenState
                       const SizedBox(height: 12),
                       const Text(
                         'Unable to load faculty requests.',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                      ),
+                      Text(_error!, textAlign: TextAlign.center),
                       const SizedBox(height: 12),
                       ElevatedButton(
                         onPressed: _loadRequests,
@@ -681,9 +581,7 @@ class _FacultyRequestsScreenState
                       SizedBox(height: 12),
                       Text(
                         'No pending faculty applications.',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),

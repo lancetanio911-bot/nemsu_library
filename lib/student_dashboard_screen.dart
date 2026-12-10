@@ -1,19 +1,19 @@
-
 import 'package:flutter/material.dart';
 
 import 'auth_screen.dart';
 import 'supabase_config.dart';
+import 'core/app_colors.dart';
+import 'core/formatters.dart';
+import 'core/ui_helpers.dart';
 
 class StudentDashboardScreen extends StatefulWidget {
   const StudentDashboardScreen({super.key});
 
   @override
-  State<StudentDashboardScreen> createState() =>
-      _StudentDashboardScreenState();
+  State<StudentDashboardScreen> createState() => _StudentDashboardScreenState();
 }
 
-class _StudentDashboardScreenState
-    extends State<StudentDashboardScreen> {
+class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   Map<String, dynamic>? _userProfile;
   Map<String, dynamic>? _studentProfile;
 
@@ -35,10 +35,7 @@ class _StudentDashboardScreenState
   // DATA HELPERS
   // =========================================================
 
-  String _displayText(
-    dynamic value, [
-    String fallback = 'Not provided',
-  ]) {
+  String _displayText(dynamic value, [String fallback = 'Not provided']) {
     if (value == null || value.toString().trim().isEmpty) {
       return fallback;
     }
@@ -59,18 +56,15 @@ class _StudentDashboardScreenState
   }
 
   String get _departmentName {
-    final department =
-        _embeddedMap(_userProfile?['departments']);
+    final department = _embeddedMap(_userProfile?['departments']);
 
     return _displayText(department?['department_name']);
   }
 
   String get _studentName {
-    final firstName =
-        _displayText(_userProfile?['first_name'], '');
+    final firstName = _displayText(_userProfile?['first_name'], '');
 
-    final lastName =
-        _displayText(_userProfile?['last_name'], '');
+    final lastName = _displayText(_userProfile?['last_name'], '');
 
     final name = '$firstName $lastName'.trim();
 
@@ -91,13 +85,13 @@ class _StudentDashboardScreenState
         return false;
       }
 
-      final visitDate =
-          DateTime.tryParse(record['visit_date']?.toString() ?? '');
+      final visitDate = DateTime.tryParse(
+        record['visit_date']?.toString() ?? '',
+      );
 
       if (visitDate == null) return false;
 
-      return visitDate.year == now.year &&
-          visitDate.month == now.month;
+      return visitDate.year == now.year && visitDate.month == now.month;
     }).length;
   }
 
@@ -107,32 +101,11 @@ class _StudentDashboardScreenState
     }).length;
   }
 
-  String _formatDate(dynamic value) {
-    if (value == null) return 'Not available';
+  String _formatDate(dynamic value) =>
+      formatDate(value, fallback: 'Not available');
 
-    final date = DateTime.tryParse(value.toString());
-
-    if (date == null) return 'Not available';
-
-    return '${date.month}/${date.day}/${date.year}';
-  }
-
-  String _formatDateTime(dynamic value) {
-    if (value == null) return 'Not recorded';
-
-    final date = DateTime.tryParse(value.toString());
-
-    if (date == null) return 'Not recorded';
-
-    final local = date.toLocal();
-
-    final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
-    final minute = local.minute.toString().padLeft(2, '0');
-    final period = local.hour >= 12 ? 'PM' : 'AM';
-
-    return '${local.month}/${local.day}/${local.year} '
-        '$hour:$minute $period';
-  }
+  String _formatDateTime(dynamic value) =>
+      formatDateTime(value, fallback: 'Not recorded');
 
   Color _attendanceColor(String status) {
     switch (status) {
@@ -248,22 +221,29 @@ class _StudentDashboardScreenState
       setState(() {
         _userProfile = Map<String, dynamic>.from(profile);
 
-        _studentProfile =
-            Map<String, dynamic>.from(studentProfile);
+        _studentProfile = Map<String, dynamic>.from(studentProfile);
 
-        _attendance =
-            List<Map<String, dynamic>>.from(attendanceResponse);
+        _attendance = List<Map<String, dynamic>>.from(attendanceResponse);
 
-        _notifications =
-            List<Map<String, dynamic>>.from(notificationResponse);
+        _notifications = List<Map<String, dynamic>>.from(notificationResponse);
         _libraryIdApplication = _libraryIdApplication; // set below
       });
       Map<String, dynamic>? idApp;
       try {
-        idApp = await supabase.from('library_id_applications').select('status, notes, ready_at, claimed_at, updated_at').eq('user_id', user.id).maybeSingle();
-      } catch (_) { idApp = null; }
+        idApp = await supabase
+            .from('library_id_applications')
+            .select('status, notes, ready_at, claimed_at, updated_at')
+            .eq('user_id', user.id)
+            .maybeSingle();
+      } catch (_) {
+        idApp = null;
+      }
       if (mounted) {
-        setState(() { _libraryIdApplication = idApp == null ? null : Map<String, dynamic>.from(idApp); });
+        setState(() {
+          _libraryIdApplication = idApp == null
+              ? null
+              : Map<String, dynamic>.from(idApp);
+        });
       }
     } catch (error) {
       if (!mounted) return;
@@ -343,10 +323,7 @@ class _StudentDashboardScreenState
 
   void _showMessage(String message) {
     if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    showAppMessage(context, message);
   }
 
   // =========================================================
@@ -362,32 +339,20 @@ class _StudentDashboardScreenState
           children: [
             const Row(
               children: [
-                Icon(
-                  Icons.person_outline,
-                  color: Color(0xFF174A73),
-                ),
+                Icon(Icons.person_outline, color: AppColors.primary),
                 SizedBox(width: 8),
                 Text(
                   'Student Information',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                 ),
               ],
             ),
 
             const Divider(height: 24),
 
-            _profileDetail(
-              'Full Name',
-              _studentName,
-            ),
+            _profileDetail('Full Name', _studentName),
 
-            _profileDetail(
-              'Email',
-              _displayText(_userProfile?['email']),
-            ),
+            _profileDetail('Email', _displayText(_userProfile?['email'])),
 
             _profileDetail(
               'Student Number',
@@ -409,10 +374,7 @@ class _StudentDashboardScreenState
               _displayText(_studentProfile?['section']),
             ),
 
-            _profileDetail(
-              'College',
-              _departmentName,
-            ),
+            _profileDetail('College', _departmentName),
           ],
         ),
       ),
@@ -425,22 +387,11 @@ class _StudentDashboardScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Colors.grey,
-            ),
-          ),
+          Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
 
           const SizedBox(height: 3),
 
-          Text(
-            value,
-            style: const TextStyle(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -453,36 +404,84 @@ class _StudentDashboardScreenState
   Widget _buildLibraryIdStatusCard() {
     final app = _libraryIdApplication;
     final status = app?['status']?.toString();
-    String label; Color color; IconData icon;
+    String label;
+    Color color;
+    IconData icon;
     switch (status) {
-      case 'ready_for_pickup': label = 'Ready for Pickup'; color = Colors.green; icon = Icons.check_circle; break;
-      case 'processing': label = 'For Processing / Printing'; color = Colors.orange; icon = Icons.print; break;
-      case 'claimed': label = 'Claimed'; color = Colors.blueGrey; icon = Icons.badge; break;
-      case 'cancelled': label = 'Cancelled'; color = Colors.red; icon = Icons.cancel; break;
-      case 'pending': label = 'Pending'; color = Colors.amber; icon = Icons.hourglass_top; break;
-      default: label = 'Not Requested Yet'; color = Colors.grey; icon = Icons.badge_outlined;
+      case 'ready_for_pickup':
+        label = 'Ready for Pickup';
+        color = Colors.green;
+        icon = Icons.check_circle;
+        break;
+      case 'processing':
+        label = 'For Processing / Printing';
+        color = Colors.orange;
+        icon = Icons.print;
+        break;
+      case 'claimed':
+        label = 'Claimed';
+        color = Colors.blueGrey;
+        icon = Icons.badge;
+        break;
+      case 'cancelled':
+        label = 'Cancelled';
+        color = Colors.red;
+        icon = Icons.cancel;
+        break;
+      case 'pending':
+        label = 'Pending';
+        color = Colors.amber;
+        icon = Icons.hourglass_top;
+        break;
+      default:
+        label = 'Not Requested Yet';
+        color = Colors.grey;
+        icon = Icons.badge_outlined;
     }
     final notes = app?['notes']?.toString().trim();
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Library ID Status', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-          const Divider(height: 24),
-          Row(children: [
-            Icon(icon, color: color),
-            const SizedBox(width: 10),
-            Expanded(child: Text(label, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: color))),
-          ]),
-          if (status == 'ready_for_pickup') ...[
-            const SizedBox(height: 10),
-            const Text('Your library ID is ready. Please claim it at the NEMSU-Lianga Campus Library.', style: TextStyle(fontSize: 13)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Library ID Status',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+            const Divider(height: 24),
+            Row(
+              children: [
+                Icon(icon, color: color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: color,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (status == 'ready_for_pickup') ...[
+              const SizedBox(height: 10),
+              const Text(
+                'Your library ID is ready. Please claim it at the NEMSU-Lianga Campus Library.',
+                style: TextStyle(fontSize: 13),
+              ),
+            ],
+            if (notes != null && notes.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Note: $notes',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ],
           ],
-          if (notes != null && notes.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text('Note: $notes', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-          ],
-        ]),
+        ),
       ),
     );
   }
@@ -497,10 +496,7 @@ class _StudentDashboardScreenState
       children: [
         const Text(
           'Attendance Overview',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
 
         const SizedBox(height: 12),
@@ -532,42 +528,27 @@ class _StudentDashboardScreenState
     );
   }
 
-  Widget _summaryCard(
-    String title,
-    String value,
-    IconData icon,
-    Color color,
-  ) {
+  Widget _summaryCard(String title, String value, IconData icon, Color color) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              icon,
-              color: color,
-              size: 30,
-            ),
+            Icon(icon, color: color, size: 30),
 
             const SizedBox(height: 12),
 
             Text(
               value,
-              style: const TextStyle(
-                fontSize: 27,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 27, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 4),
 
             Text(
               title,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Colors.grey,
-              ),
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
           ],
         ),
@@ -588,10 +569,7 @@ class _StudentDashboardScreenState
           children: [
             const Text(
               'Recent Attendance History',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
             ),
 
             const Divider(height: 24),
@@ -602,11 +580,7 @@ class _StudentDashboardScreenState
                 child: Center(
                   child: Column(
                     children: [
-                      Icon(
-                        Icons.history,
-                        size: 40,
-                        color: Colors.grey,
-                      ),
+                      Icon(Icons.history, size: 40, color: Colors.grey),
 
                       SizedBox(height: 8),
 
@@ -620,8 +594,7 @@ class _StudentDashboardScreenState
               )
             else
               ..._attendance.take(10).map((record) {
-                final status =
-                    _displayText(record['attendance_status']);
+                final status = _displayText(record['attendance_status']);
 
                 final color = _attendanceColor(status);
 
@@ -631,14 +604,11 @@ class _StudentDashboardScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        mainAxisAlignment:
-                            MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
                             _formatDate(record['visit_date']),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
 
                           Container(
@@ -666,15 +636,11 @@ class _StudentDashboardScreenState
 
                       const SizedBox(height: 8),
 
-                      Text(
-                        'Time-In: ${_formatDateTime(record['time_in'])}',
-                      ),
+                      Text('Time-In: ${_formatDateTime(record['time_in'])}'),
 
                       const SizedBox(height: 4),
 
-                      Text(
-                        'Time-Out: ${_formatDateTime(record['time_out'])}',
-                      ),
+                      Text('Time-Out: ${_formatDateTime(record['time_out'])}'),
 
                       if (record['remarks'] != null &&
                           record['remarks'].toString().isNotEmpty) ...[
@@ -716,18 +682,13 @@ class _StudentDashboardScreenState
                 const Expanded(
                   child: Text(
                     'Notifications',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                 ),
 
                 if (_unreadNotifications > 0)
                   Badge(
-                    label: Text(
-                      _unreadNotifications.toString(),
-                    ),
+                    label: Text(_unreadNotifications.toString()),
                     child: const Icon(Icons.notifications_outlined),
                   ),
               ],
@@ -749,11 +710,9 @@ class _StudentDashboardScreenState
               ..._notifications.take(10).map((notification) {
                 final isRead = notification['is_read'] == true;
 
-                final notificationId =
-                    notification['id']?.toString();
+                final notificationId = notification['id']?.toString();
 
-                final isProcessing =
-                    notificationId == _markingNotificationId;
+                final isProcessing = notificationId == _markingNotificationId;
 
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -762,17 +721,13 @@ class _StudentDashboardScreenState
                     isRead
                         ? Icons.notifications_none
                         : Icons.notifications_active,
-                    color: isRead
-                        ? Colors.grey
-                        : const Color(0xFF174A73),
+                    color: isRead ? Colors.grey : AppColors.primary,
                   ),
 
                   title: Text(
                     _displayText(notification['title']),
                     style: TextStyle(
-                      fontWeight: isRead
-                          ? FontWeight.normal
-                          : FontWeight.bold,
+                      fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
                     ),
                   ),
 
@@ -781,9 +736,7 @@ class _StudentDashboardScreenState
                     children: [
                       const SizedBox(height: 5),
 
-                      Text(
-                        _displayText(notification['message']),
-                      ),
+                      Text(_displayText(notification['message'])),
 
                       const SizedBox(height: 5),
 
@@ -800,25 +753,18 @@ class _StudentDashboardScreenState
                   trailing: isRead
                       ? null
                       : isProcessing
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : IconButton(
-                              tooltip: 'Mark as read',
-                              icon: const Icon(
-                                Icons.done,
-                                color: Colors.green,
-                              ),
-                              onPressed: () {
-                                _markNotificationAsRead(
-                                  notification,
-                                );
-                              },
-                            ),
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : IconButton(
+                          tooltip: 'Mark as read',
+                          icon: const Icon(Icons.done, color: Colors.green),
+                          onPressed: () {
+                            _markNotificationAsRead(notification);
+                          },
+                        ),
                 );
               }),
           ],
@@ -834,12 +780,12 @@ class _StudentDashboardScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
+      backgroundColor: AppColors.background,
 
       appBar: AppBar(
         title: const Text('Student Dashboard'),
 
-        backgroundColor: const Color(0xFF174A73),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
 
         actions: [
@@ -861,109 +807,93 @@ class _StudentDashboardScreenState
         onRefresh: _loadDashboard,
 
         child: _loading
-             ? ListView(
-                 children: [
+            ? ListView(
+                children: [
                   const SizedBox(height: 250),
-                  const Center(
-                    child: CircularProgressIndicator(),
-      ),
-    ],
-  )
+                  const Center(child: CircularProgressIndicator()),
+                ],
+              )
             : _error != null
-                ? ListView(
-                    padding: const EdgeInsets.all(24),
-                    children: [
-                      const SizedBox(height: 100),
+            ? ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
+                  const SizedBox(height: 100),
 
-                      const Icon(
-                        Icons.error_outline,
-                        color: Colors.red,
-                        size: 55,
-                      ),
+                  const Icon(Icons.error_outline, color: Colors.red, size: 55),
 
-                      const SizedBox(height: 15),
+                  const SizedBox(height: 15),
 
-                      const Text(
-                        'Unable to load student dashboard.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      Center(
-                        child: ElevatedButton(
-                          onPressed: _loadDashboard,
-                          child: const Text('TRY AGAIN'),
-                        ),
-                      ),
-                    ],
-                  )
-                : ListView(
-                    padding: const EdgeInsets.all(20),
-
-                    children: [
-                      Text(
-                        'Welcome, $_studentName!',
-                        style: const TextStyle(
-                          fontSize: 23,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF174A73),
-                        ),
-                      ),
-
-                      const SizedBox(height: 6),
-
-                      const Text(
-                        'Your library account and attendance overview.',
-                        style: TextStyle(
-                          color: Colors.grey,
-                        ),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      _buildProfileCard(),
-
-                      const SizedBox(height: 20),
-
-                                  // LIBRARY ID STATUS
-            _buildLibraryIdStatusCard(),
-
-            const SizedBox(height: 20),
-
-            _buildAttendanceSummary(),
-
-                      const SizedBox(height: 20),
-
-                      _buildAttendanceHistory(),
-
-                      const SizedBox(height: 20),
-
-                      _buildNotifications(),
-
-                      const SizedBox(height: 24),
-
-                      const Center(
-                        child: Text(
-                          'NEMSU – Lianga Campus',
-                          style: TextStyle(
-                            color: Colors.grey,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
+                  const Text(
+                    'Unable to load student dashboard.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontWeight: FontWeight.bold),
                   ),
+
+                  const SizedBox(height: 10),
+
+                  Text(_error!, textAlign: TextAlign.center),
+
+                  const SizedBox(height: 20),
+
+                  Center(
+                    child: ElevatedButton(
+                      onPressed: _loadDashboard,
+                      child: const Text('TRY AGAIN'),
+                    ),
+                  ),
+                ],
+              )
+            : ListView(
+                padding: const EdgeInsets.all(20),
+
+                children: [
+                  Text(
+                    'Welcome, $_studentName!',
+                    style: const TextStyle(
+                      fontSize: 23,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+
+                  const SizedBox(height: 6),
+
+                  const Text(
+                    'Your library account and attendance overview.',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  _buildProfileCard(),
+
+                  const SizedBox(height: 20),
+
+                  // LIBRARY ID STATUS
+                  _buildLibraryIdStatusCard(),
+
+                  const SizedBox(height: 20),
+
+                  _buildAttendanceSummary(),
+
+                  const SizedBox(height: 20),
+
+                  _buildAttendanceHistory(),
+
+                  const SizedBox(height: 20),
+
+                  _buildNotifications(),
+
+                  const SizedBox(height: 24),
+
+                  const Center(
+                    child: Text(
+                      'NEMSU – Lianga Campus',
+                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }

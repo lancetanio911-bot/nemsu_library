@@ -1,4 +1,3 @@
-﻿
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -11,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'supabase_config.dart';
 import 'services/library_id_admin_service.dart';
 import 'widgets/library_identifier_widget.dart';
+import 'core/app_colors.dart';
 
 class LibraryIdManagementScreen extends StatefulWidget {
   const LibraryIdManagementScreen({super.key});
@@ -20,10 +20,8 @@ class LibraryIdManagementScreen extends StatefulWidget {
       _LibraryIdManagementScreenState();
 }
 
-class _LibraryIdManagementScreenState
-    extends State<LibraryIdManagementScreen> {
-  final LibraryIdAdminService _identifierService =
-      LibraryIdAdminService();
+class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
+  final LibraryIdAdminService _identifierService = LibraryIdAdminService();
 
   final ImagePicker _imagePicker = ImagePicker();
   final Map<String, Future<String?>> _photoUrlFutures = {};
@@ -118,9 +116,11 @@ class _LibraryIdManagementScreenState
     final middle = user['middle_name']?.toString() ?? '';
     final last = user['last_name']?.toString() ?? '';
 
-    final name = [first, middle, last]
-        .where((part) => part.trim().isNotEmpty)
-        .join(' ');
+    final name = [
+      first,
+      middle,
+      last,
+    ].where((part) => part.trim().isNotEmpty).join(' ');
 
     return name.isEmpty ? 'Unnamed User' : name;
   }
@@ -133,15 +133,15 @@ class _LibraryIdManagementScreenState
 
     final profile = isStudent
         ? await SupabaseConfig.client
-            .from('student_profiles')
-            .select('student_number, program, year_level, section')
-            .eq('user_id', userId)
-            .maybeSingle()
+              .from('student_profiles')
+              .select('student_number, program, year_level, section')
+              .eq('user_id', userId)
+              .maybeSingle()
         : await SupabaseConfig.client
-            .from('faculty_profiles')
-            .select('employee_number, position')
-            .eq('user_id', userId)
-            .maybeSingle();
+              .from('faculty_profiles')
+              .select('employee_number, position')
+              .eq('user_id', userId)
+              .maybeSingle();
 
     return profile ?? <String, dynamic>{};
   }
@@ -162,9 +162,7 @@ class _LibraryIdManagementScreenState
     });
   }
 
-  Future<void> _editUserDetails(
-    Map<String, dynamic> user,
-  ) async {
+  Future<void> _editUserDetails(Map<String, dynamic> user) async {
     final userId = user['id'].toString();
     final contactController = TextEditingController(
       text: user['contact_number']?.toString() ?? '',
@@ -207,8 +205,7 @@ class _LibraryIdManagementScreenState
                             selectedPhotoBytes!,
                             fit: BoxFit.cover,
                           );
-                        } else if (snapshot.hasData &&
-                            snapshot.data != null) {
+                        } else if (snapshot.hasData && snapshot.data != null) {
                           photo = Image.network(
                             snapshot.data!,
                             fit: BoxFit.cover,
@@ -231,9 +228,7 @@ class _LibraryIdManagementScreenState
                               clipBehavior: Clip.antiAlias,
                               decoration: BoxDecoration(
                                 color: Colors.grey.shade200,
-                                border: Border.all(
-                                  color: Colors.grey.shade400,
-                                ),
+                                border: Border.all(color: Colors.grey.shade400),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: photo,
@@ -243,13 +238,13 @@ class _LibraryIdManagementScreenState
                               onPressed: saving
                                   ? null
                                   : () async {
-                                      final photo =
-                                          await _imagePicker.pickImage(
-                                        source: ImageSource.gallery,
-                                        imageQuality: 85,
-                                        maxWidth: 800,
-                                        maxHeight: 800,
-                                      );
+                                      final photo = await _imagePicker
+                                          .pickImage(
+                                            source: ImageSource.gallery,
+                                            imageQuality: 85,
+                                            maxWidth: 800,
+                                            maxHeight: 800,
+                                          );
 
                                       if (photo == null) return;
                                       final bytes = await photo.readAsBytes();
@@ -284,9 +279,7 @@ class _LibraryIdManagementScreenState
               ),
               actions: [
                 TextButton(
-                  onPressed: saving
-                      ? null
-                      : () => Navigator.pop(dialogContext),
+                  onPressed: saving ? null : () => Navigator.pop(dialogContext),
                   child: const Text('CANCEL'),
                 ),
                 FilledButton(
@@ -298,8 +291,8 @@ class _LibraryIdManagementScreenState
                           });
 
                           try {
-                            String? photoPath =
-                                user['profile_photo_url']?.toString();
+                            String? photoPath = user['profile_photo_url']
+                                ?.toString();
 
                             if (selectedPhoto != null &&
                                 selectedPhotoBytes != null) {
@@ -308,8 +301,12 @@ class _LibraryIdManagementScreenState
                                   .last
                                   .toLowerCase();
 
-                              if (!['jpg', 'jpeg', 'png', 'webp']
-                                  .contains(extension)) {
+                              if (![
+                                'jpg',
+                                'jpeg',
+                                'png',
+                                'webp',
+                              ].contains(extension)) {
                                 throw Exception(
                                   'Please select a JPG, JPEG, PNG, or WEBP image.',
                                 );
@@ -342,8 +339,8 @@ class _LibraryIdManagementScreenState
                             await SupabaseConfig.client
                                 .from('user_profiles')
                                 .update({
-                                  'contact_number':
-                                      contactController.text.trim(),
+                                  'contact_number': contactController.text
+                                      .trim(),
                                   'profile_photo_url': photoPath,
                                 })
                                 .eq('id', userId);
@@ -351,8 +348,8 @@ class _LibraryIdManagementScreenState
                             if (!mounted) return;
 
                             setState(() {
-                              user['contact_number'] =
-                                  contactController.text.trim();
+                              user['contact_number'] = contactController.text
+                                  .trim();
                               user['profile_photo_url'] = photoPath;
                             });
 
@@ -362,8 +359,7 @@ class _LibraryIdManagementScreenState
 
                             if (!mounted) return;
 
-                            ScaffoldMessenger.of(context)
-                                .showSnackBar(
+                            ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
                                   'Library ID details saved successfully.',
@@ -379,12 +375,9 @@ class _LibraryIdManagementScreenState
 
                             if (!mounted) return;
 
-                            ScaffoldMessenger.of(context)
-                                .showSnackBar(
+                            ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text(
-                                  'Unable to save details: $error',
-                                ),
+                                content: Text('Unable to save details: $error'),
                               ),
                             );
                           }
@@ -393,9 +386,7 @@ class _LibraryIdManagementScreenState
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Text('SAVE DETAILS'),
                 ),
@@ -409,9 +400,7 @@ class _LibraryIdManagementScreenState
     contactController.dispose();
   }
 
-  Future<void> _generateIdentifier(
-    Map<String, dynamic> user,
-  ) async {
+  Future<void> _generateIdentifier(Map<String, dynamic> user) async {
     final userId = user['id'].toString();
     final role = user['role'].toString();
 
@@ -426,18 +415,13 @@ class _LibraryIdManagementScreenState
 
       if (!mounted) return;
 
-      await _showGeneratedId(
-        user: user,
-        identifier: identifier,
-      );
+      await _showGeneratedId(user: user, identifier: identifier);
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Unable to generate ID: $error'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Unable to generate ID: $error')));
     } finally {
       if (mounted) {
         setState(() {
@@ -484,7 +468,7 @@ class _LibraryIdManagementScreenState
                 Text(
                   isStudent ? 'STUDENT' : 'FACULTY',
                   style: const TextStyle(
-                    color: Color(0xFF174A73),
+                    color: AppColors.primary,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -567,9 +551,7 @@ class _LibraryIdManagementScreenState
 
       final document = pw.Document();
 
-      final photo = photoBytes != null
-          ? pw.MemoryImage(photoBytes)
-          : null;
+      final photo = photoBytes != null ? pw.MemoryImage(photoBytes) : null;
 
       document.addPage(
         pw.Page(
@@ -581,10 +563,7 @@ class _LibraryIdManagementScreenState
           build: (context) {
             return pw.Container(
               decoration: pw.BoxDecoration(
-                border: pw.Border.all(
-                  color: PdfColors.blueGrey,
-                  width: 1,
-                ),
+                border: pw.Border.all(color: PdfColors.blueGrey, width: 1),
                 borderRadius: pw.BorderRadius.circular(4),
               ),
               padding: const pw.EdgeInsets.all(4),
@@ -611,30 +590,22 @@ class _LibraryIdManagementScreenState
                           width: 25.4 * PdfPageFormat.mm,
                           height: 25.4 * PdfPageFormat.mm,
                           decoration: pw.BoxDecoration(
-                            border: pw.Border.all(
-                              color: PdfColors.grey,
-                            ),
+                            border: pw.Border.all(color: PdfColors.grey),
                           ),
                           child: photo != null
-                              ? pw.Image(
-                                  photo,
-                                  fit: pw.BoxFit.cover,
-                                )
+                              ? pw.Image(photo, fit: pw.BoxFit.cover)
                               : pw.Center(
                                   child: pw.Text(
                                     '1 Ã— 1 PHOTO',
                                     textAlign: pw.TextAlign.center,
-                                    style: const pw.TextStyle(
-                                      fontSize: 6,
-                                    ),
+                                    style: const pw.TextStyle(fontSize: 6),
                                   ),
                                 ),
                         ),
                         pw.SizedBox(width: 7),
                         pw.Expanded(
                           child: pw.Column(
-                            crossAxisAlignment:
-                                pw.CrossAxisAlignment.start,
+                            crossAxisAlignment: pw.CrossAxisAlignment.start,
                             children: [
                               pw.Text(
                                 _userName(user).toUpperCase(),
@@ -659,18 +630,15 @@ class _LibraryIdManagementScreenState
                                   'Student No.',
                                   details['student_number'],
                                 ),
-                                _pdfDetail(
-                                  'Program',
-                                  details['program'],
-                                ),
+                                _pdfDetail('Program', details['program']),
                                 _pdfDetail(
                                   'Year / Section',
                                   [
-                                    details['year_level'] == null
-                                        ? null
-                                        : 'Year ${details['year_level']}',
-                                    details['section'],
-                                  ]
+                                        details['year_level'] == null
+                                            ? null
+                                            : 'Year ${details['year_level']}',
+                                        details['section'],
+                                      ]
                                       .where(
                                         (v) =>
                                             v != null &&
@@ -683,15 +651,9 @@ class _LibraryIdManagementScreenState
                                   'Employee No.',
                                   details['employee_number'],
                                 ),
-                                _pdfDetail(
-                                  'Position',
-                                  details['position'],
-                                ),
+                                _pdfDetail('Position', details['position']),
                               ],
-                              _pdfDetail(
-                                'Contact',
-                                user['contact_number'],
-                              ),
+                              _pdfDetail('Contact', user['contact_number']),
                             ],
                           ),
                         ),
@@ -734,9 +696,7 @@ class _LibraryIdManagementScreenState
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Unable to print ID card: $error'),
-        ),
+        SnackBar(content: Text('Unable to print ID card: $error')),
       );
     }
   }
@@ -787,7 +747,11 @@ class _LibraryIdManagementScreenState
       ),
       child: Text(
         _statusLabel(status),
-        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold),
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }
@@ -795,7 +759,14 @@ class _LibraryIdManagementScreenState
   Future<void> _setIdStatus(Map<String, dynamic> user) async {
     final userId = user['id'].toString();
     final current = _idApplications[userId]?['status']?.toString() ?? 'pending';
-    String selected = ['pending','processing','ready_for_pickup','claimed','cancelled'].contains(current)
+    String selected =
+        [
+          'pending',
+          'processing',
+          'ready_for_pickup',
+          'claimed',
+          'cancelled',
+        ].contains(current)
         ? current
         : 'processing';
     final notesController = TextEditingController(
@@ -807,86 +778,130 @@ class _LibraryIdManagementScreenState
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
-        return StatefulBuilder(builder: (dialogContext, setDialogState) {
-          return AlertDialog(
-            title: const Text('Library ID Status'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_userName(user), style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: selected,
-                    decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
-                    items: const [
-                      DropdownMenuItem(value: 'pending', child: Text('Pending')),
-                      DropdownMenuItem(value: 'processing', child: Text('For Processing / Printing')),
-                      DropdownMenuItem(value: 'ready_for_pickup', child: Text('Ready for Pickup')),
-                      DropdownMenuItem(value: 'claimed', child: Text('Claimed')),
-                      DropdownMenuItem(value: 'cancelled', child: Text('Cancelled')),
-                    ],
-                    onChanged: saving ? null : (v) { if (v != null) setDialogState(() => selected = v); },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: notesController,
-                    maxLines: 2,
-                    maxLength: 250,
-                    decoration: const InputDecoration(
-                      labelText: 'Notes / pickup message (optional)',
-                      hintText: 'Shown to staff; used as notification message when ready.',
-                      border: OutlineInputBorder(),
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            return AlertDialog(
+              title: const Text('Library ID Status'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _userName(user),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
-                  ),
-                  if (selected == 'ready_for_pickup')
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text(
-                        'This will automatically send a notification to the student/faculty.',
-                        style: TextStyle(fontSize: 12, color: Colors.green),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: selected,
+                      decoration: const InputDecoration(
+                        labelText: 'Status',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'pending',
+                          child: Text('Pending'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'processing',
+                          child: Text('For Processing / Printing'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'ready_for_pickup',
+                          child: Text('Ready for Pickup'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'claimed',
+                          child: Text('Claimed'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'cancelled',
+                          child: Text('Cancelled'),
+                        ),
+                      ],
+                      onChanged: saving
+                          ? null
+                          : (v) {
+                              if (v != null) setDialogState(() => selected = v);
+                            },
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: notesController,
+                      maxLines: 2,
+                      maxLength: 250,
+                      decoration: const InputDecoration(
+                        labelText: 'Notes / pickup message (optional)',
+                        hintText:
+                            'Shown to staff; used as notification message when ready.',
+                        border: OutlineInputBorder(),
                       ),
                     ),
-                ],
+                    if (selected == 'ready_for_pickup')
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text(
+                          'This will automatically send a notification to the student/faculty.',
+                          style: TextStyle(fontSize: 12, color: Colors.green),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            actions: [
-              TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext), child: const Text('CANCEL')),
-              FilledButton(
-                onPressed: saving
-                    ? null
-                    : () async {
-                        setDialogState(() => saving = true);
-                        try {
-                          await SupabaseConfig.client.rpc('set_library_id_status', params: {
-                            'p_user_id': userId,
-                            'p_status': selected,
-                            'p_notes': notesController.text.trim(),
-                          });
-                          if (!mounted) return;
-                          Navigator.pop(dialogContext);
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text(selected == 'ready_for_pickup'
-                                ? 'Status updated and pickup notification sent.'
-                                : 'Library ID status updated.'),
-                          ));
-                          await _loadActiveUsers();
-                        } catch (e) {
-                          setDialogState(() => saving = false);
-                          if (!mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Unable to update status: $e')),
-                          );
-                        }
-                      },
-                child: saving
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('SAVE STATUS'),
-              ),
-            ],
-          );
-        });
+              actions: [
+                TextButton(
+                  onPressed: saving ? null : () => Navigator.pop(dialogContext),
+                  child: const Text('CANCEL'),
+                ),
+                FilledButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          setDialogState(() => saving = true);
+                          try {
+                            await SupabaseConfig.client.rpc(
+                              'set_library_id_status',
+                              params: {
+                                'p_user_id': userId,
+                                'p_status': selected,
+                                'p_notes': notesController.text.trim(),
+                              },
+                            );
+                            if (!mounted || !dialogContext.mounted) return;
+                            Navigator.pop(dialogContext);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  selected == 'ready_for_pickup'
+                                      ? 'Status updated and pickup notification sent.'
+                                      : 'Library ID status updated.',
+                                ),
+                              ),
+                            );
+                            await _loadActiveUsers();
+                          } catch (e) {
+                            setDialogState(() => saving = false);
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Unable to update status: $e'),
+                              ),
+                            );
+                          }
+                        },
+                  child: saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('SAVE STATUS'),
+                ),
+              ],
+            );
+          },
+        );
       },
     );
     notesController.dispose();
@@ -924,14 +939,14 @@ class _LibraryIdManagementScreenState
           builder: (context, snapshot) {
             return CircleAvatar(
               radius: 25,
-              backgroundColor: const Color(0xFFE8F1FC),
+              backgroundColor: AppColors.accent,
               backgroundImage: snapshot.data != null
                   ? NetworkImage(snapshot.data!)
                   : null,
               child: snapshot.data == null
                   ? Icon(
                       isStudent ? Icons.person : Icons.school,
-                      color: const Color(0xFF174A73),
+                      color: AppColors.primary,
                     )
                   : null,
             );
@@ -955,11 +970,9 @@ class _LibraryIdManagementScreenState
               ),
               const SizedBox(height: 4),
               Text(
-                isStudent
-                    ? 'Student â€¢ Barcode'
-                    : 'Faculty â€¢ QR Code',
+                isStudent ? 'Student â€¢ Barcode' : 'Faculty â€¢ QR Code',
                 style: const TextStyle(
-                  color: Color(0xFF174A73),
+                  color: AppColors.primary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -976,18 +989,17 @@ class _LibraryIdManagementScreenState
               onPressed: _updatingStatusUserId != null
                   ? null
                   : () => _setIdStatus(user),
-              icon: const Icon(Icons.notifications_active_outlined,
-                  color: Color(0xFF174A73)),
+              icon: const Icon(
+                Icons.notifications_active_outlined,
+                color: AppColors.primary,
+              ),
             ),
             IconButton(
               tooltip: 'Edit photo and contact number',
               onPressed: _generatingUserId != null
                   ? null
                   : () => _editUserDetails(user),
-              icon: const Icon(
-                Icons.edit_outlined,
-                color: Color(0xFF174A73),
-              ),
+              icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
             ),
             isGenerating
                 ? const SizedBox(
@@ -1002,7 +1014,7 @@ class _LibraryIdManagementScreenState
                         : () => _generateIdentifier(user),
                     icon: const Icon(
                       Icons.badge_outlined,
-                      color: Color(0xFF174A73),
+                      color: AppColors.primary,
                     ),
                   ),
           ],
@@ -1014,10 +1026,10 @@ class _LibraryIdManagementScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Library ID Management'),
-        backgroundColor: const Color(0xFF174A73),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -1037,7 +1049,7 @@ class _LibraryIdManagementScreenState
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF174A73),
+                color: AppColors.primary,
               ),
             ),
             const SizedBox(height: 8),
@@ -1092,10 +1104,7 @@ class _LibraryIdManagementScreenState
                       const SizedBox(height: 10),
                       const Text('Unable to load active accounts.'),
                       const SizedBox(height: 8),
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                      ),
+                      Text(_error!, textAlign: TextAlign.center),
                       const SizedBox(height: 12),
                       ElevatedButton(
                         onPressed: _loadActiveUsers,
@@ -1134,4 +1143,3 @@ class _LibraryIdManagementScreenState
     );
   }
 }
-

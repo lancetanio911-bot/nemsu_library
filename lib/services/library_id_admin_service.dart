@@ -1,4 +1,3 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../supabase_config.dart';
 
@@ -6,7 +5,7 @@ class LibraryIdAdminService {
   final SupabaseClient _client;
 
   LibraryIdAdminService({SupabaseClient? client})
-      : _client = client ?? SupabaseConfig.client;
+    : _client = client ?? SupabaseConfig.client;
 
   static const String _functionName = 'library-attendance-scan';
 
@@ -47,8 +46,7 @@ class LibraryIdAdminService {
 
       if (data['success'] != true) {
         throw Exception(
-          data['message']?.toString() ??
-              'Unable to generate library ID.',
+          data['message']?.toString() ?? 'Unable to generate library ID.',
         );
       }
 

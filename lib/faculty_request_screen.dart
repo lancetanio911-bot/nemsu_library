@@ -1,24 +1,22 @@
-
 import 'package:flutter/material.dart';
 
 import 'auth_screen.dart';
 import 'supabase_config.dart';
 import 'widgets/registration_details_section.dart';
+import 'core/app_colors.dart';
+import 'core/ui_helpers.dart';
 
 class FacultyRequestScreen extends StatefulWidget {
   const FacultyRequestScreen({super.key});
 
   @override
-  State<FacultyRequestScreen> createState() =>
-      _FacultyRequestScreenState();
+  State<FacultyRequestScreen> createState() => _FacultyRequestScreenState();
 }
 
-class _FacultyRequestScreenState
-    extends State<FacultyRequestScreen> {
+class _FacultyRequestScreenState extends State<FacultyRequestScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final _registrationDetailsKey =
-      GlobalKey<RegistrationDetailsSectionState>();
+  final _registrationDetailsKey = GlobalKey<RegistrationDetailsSectionState>();
 
   final _employeeNumberController = TextEditingController();
   final _positionController = TextEditingController();
@@ -88,8 +86,7 @@ class _FacultyRequestScreenState
             ? null
             : Map<String, dynamic>.from(request);
 
-        _colleges =
-            List<Map<String, dynamic>>.from(collegeResponse);
+        _colleges = List<Map<String, dynamic>>.from(collegeResponse);
 
         _loading = false;
       });
@@ -101,9 +98,8 @@ class _FacultyRequestScreenState
         _positionController.text =
             _existingRequest!['position']?.toString() ?? '';
 
-        _collegeId =
-            (_existingRequest!['requested_department_id'] as num?)
-                ?.toInt();
+        _collegeId = (_existingRequest!['requested_department_id'] as num?)
+            ?.toInt();
       }
     } catch (error) {
       if (!mounted) return;
@@ -131,42 +127,33 @@ class _FacultyRequestScreenState
       }
 
       // Save contact number and upload profile photo first.
-      await _registrationDetailsKey.currentState!
-          .saveForUser(user.id);
+      await _registrationDetailsKey.currentState!.saveForUser(user.id);
 
       // Submit the faculty application.
       final result = await supabase.rpc(
         'submit_faculty_access_request',
         params: {
-          'p_employee_number':
-              _employeeNumberController.text.trim(),
+          'p_employee_number': _employeeNumberController.text.trim(),
 
-          'p_position':
-              _positionController.text.trim().isEmpty
-                  ? null
-                  : _positionController.text.trim(),
+          'p_position': _positionController.text.trim().isEmpty
+              ? null
+              : _positionController.text.trim(),
 
           'p_department_id': _collegeId,
         },
       );
 
       if (result.toString() != 'pending') {
-        throw Exception(
-          'Unexpected application result: $result',
-        );
+        throw Exception('Unexpected application result: $result');
       }
 
       await _loadData();
 
       if (!mounted) return;
 
-      _showMessage(
-        'Faculty registration request submitted successfully.',
-      );
+      _showMessage('Faculty registration request submitted successfully.');
     } catch (error) {
-      _showMessage(
-        'Unable to submit faculty request: $error',
-      );
+      _showMessage('Unable to submit faculty request: $error');
     } finally {
       if (mounted) {
         setState(() {
@@ -195,15 +182,11 @@ class _FacultyRequestScreenState
 
   void _showMessage(String message) {
     if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    showAppMessage(context, message);
   }
 
   Widget _buildRequestStatus() {
-    final status =
-        _existingRequest?['request_status']?.toString() ?? 'pending';
+    final status = _existingRequest?['request_status']?.toString() ?? 'pending';
 
     final isPending = status == 'pending';
 
@@ -216,14 +199,14 @@ class _FacultyRequestScreenState
               isPending
                   ? Icons.hourglass_top
                   : status == 'approved'
-                      ? Icons.check_circle_outline
-                      : Icons.cancel_outlined,
+                  ? Icons.check_circle_outline
+                  : Icons.cancel_outlined,
               size: 65,
               color: isPending
                   ? Colors.orange
                   : status == 'approved'
-                      ? Colors.green
-                      : Colors.red,
+                  ? Colors.green
+                  : Colors.red,
             ),
 
             const SizedBox(height: 16),
@@ -232,13 +215,13 @@ class _FacultyRequestScreenState
               isPending
                   ? 'Faculty Request Submitted'
                   : status == 'approved'
-                      ? 'Faculty Request Approved'
-                      : 'Faculty Request Rejected',
+                  ? 'Faculty Request Approved'
+                  : 'Faculty Request Rejected',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 21,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF174A73),
+                color: AppColors.primary,
               ),
             ),
 
@@ -248,37 +231,22 @@ class _FacultyRequestScreenState
               isPending
                   ? 'Your faculty registration request has been received. The library administrator will review your submitted information.'
                   : status == 'approved'
-                      ? 'Your faculty registration has been approved.'
-                      : 'Your faculty registration request was not approved. Please contact the library administrator.',
+                  ? 'Your faculty registration has been approved.'
+                  : 'Your faculty registration request was not approved. Please contact the library administrator.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.grey,
-                height: 1.5,
-              ),
+              style: const TextStyle(color: Colors.grey, height: 1.5),
             ),
 
             const SizedBox(height: 24),
 
-            _detail(
-              'Employee Number',
-              _existingRequest!['employee_number'],
-            ),
+            _detail('Employee Number', _existingRequest!['employee_number']),
 
-            _detail(
-              'Position',
-              _existingRequest!['position'],
-            ),
+            _detail('Position', _existingRequest!['position']),
 
-            _detail(
-              'Request Status',
-              status.toUpperCase(),
-            ),
+            _detail('Request Status', status.toUpperCase()),
 
             if (_existingRequest!['admin_notes'] != null)
-              _detail(
-                'Administrator Notes',
-                _existingRequest!['admin_notes'],
-              ),
+              _detail('Administrator Notes', _existingRequest!['admin_notes']),
 
             const SizedBox(height: 20),
 
@@ -301,13 +269,7 @@ class _FacultyRequestScreenState
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Colors.grey,
-            ),
-          ),
+          Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
 
           const SizedBox(height: 4),
 
@@ -316,9 +278,7 @@ class _FacultyRequestScreenState
                 ? value.toString()
                 : 'Not provided',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontWeight: FontWeight.w600,
-            ),
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -329,11 +289,7 @@ class _FacultyRequestScreenState
     if (_colleges.isEmpty) {
       return const Text(
         'No colleges have been added yet. You may submit without selecting a college. The administrator must assign one before approval.',
-        style: TextStyle(
-          color: Colors.orange,
-          fontSize: 13,
-          height: 1.5,
-        ),
+        style: TextStyle(color: Colors.orange, fontSize: 13, height: 1.5),
       );
     }
 
@@ -342,9 +298,7 @@ class _FacultyRequestScreenState
         .toSet();
 
     return DropdownButtonFormField<int>(
-      initialValue: availableIds.contains(_collegeId)
-          ? _collegeId
-          : null,
+      initialValue: availableIds.contains(_collegeId) ? _collegeId : null,
       isExpanded: true,
       decoration: const InputDecoration(
         labelText: 'College (Optional)',
@@ -382,7 +336,7 @@ class _FacultyRequestScreenState
               const Icon(
                 Icons.school_outlined,
                 size: 60,
-                color: Color(0xFF174A73),
+                color: AppColors.primary,
               ),
 
               const SizedBox(height: 16),
@@ -393,7 +347,7 @@ class _FacultyRequestScreenState
                 style: TextStyle(
                   fontSize: 23,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF174A73),
+                  color: AppColors.primary,
                 ),
               ),
 
@@ -408,9 +362,7 @@ class _FacultyRequestScreenState
               const SizedBox(height: 28),
 
               // CONTACT NUMBER AND PROFILE PHOTO
-              RegistrationDetailsSection(
-                key: _registrationDetailsKey,
-              ),
+              RegistrationDetailsSection(key: _registrationDetailsKey),
 
               const SizedBox(height: 28),
 
@@ -423,7 +375,7 @@ class _FacultyRequestScreenState
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF174A73),
+                  color: AppColors.primary,
                 ),
               ),
 
@@ -438,8 +390,7 @@ class _FacultyRequestScreenState
                   border: OutlineInputBorder(),
                 ),
                 validator: (value) {
-                  if (value == null ||
-                      value.trim().isEmpty) {
+                  if (value == null || value.trim().isEmpty) {
                     return 'Enter your employee number.';
                   }
 
@@ -469,16 +420,12 @@ class _FacultyRequestScreenState
               ElevatedButton(
                 onPressed: _saving ? null : _submitRequest,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF174A73),
+                  backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 16,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
                 child: _saving
-                    ? const CircularProgressIndicator(
-                        color: Colors.white,
-                      )
+                    ? const CircularProgressIndicator(color: Colors.white)
                     : const Text('SUBMIT FACULTY REQUEST'),
               ),
 
@@ -487,11 +434,7 @@ class _FacultyRequestScreenState
               const Text(
                 'Submitting this form does not automatically grant faculty access. Your information must be verified and approved by the library administrator.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey,
-                  height: 1.5,
-                ),
+                style: TextStyle(fontSize: 12, color: Colors.grey, height: 1.5),
               ),
             ],
           ),
@@ -503,10 +446,10 @@ class _FacultyRequestScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Faculty Registration'),
-        backgroundColor: const Color(0xFF174A73),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -524,49 +467,44 @@ class _FacultyRequestScreenState
             child: _loading
                 ? const Padding(
                     padding: EdgeInsets.all(50),
-                    child: Center(
-                      child: CircularProgressIndicator(),
-                    ),
+                    child: Center(child: CircularProgressIndicator()),
                   )
                 : _error != null
-                    ? Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            children: [
-                              const Icon(
-                                Icons.error_outline,
-                                color: Colors.red,
-                                size: 50,
-                              ),
-
-                              const SizedBox(height: 12),
-
-                              const Text(
-                                'Unable to load faculty registration.',
-                                textAlign: TextAlign.center,
-                              ),
-
-                              const SizedBox(height: 8),
-
-                              Text(
-                                _error!,
-                                textAlign: TextAlign.center,
-                              ),
-
-                              const SizedBox(height: 16),
-
-                              ElevatedButton(
-                                onPressed: _loadData,
-                                child: const Text('TRY AGAIN'),
-                              ),
-                            ],
+                ? Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.error_outline,
+                            color: Colors.red,
+                            size: 50,
                           ),
-                        ),
-                      )
-                    : _existingRequest != null
-                        ? _buildRequestStatus()
-                        : _buildRequestForm(),
+
+                          const SizedBox(height: 12),
+
+                          const Text(
+                            'Unable to load faculty registration.',
+                            textAlign: TextAlign.center,
+                          ),
+
+                          const SizedBox(height: 8),
+
+                          Text(_error!, textAlign: TextAlign.center),
+
+                          const SizedBox(height: 16),
+
+                          ElevatedButton(
+                            onPressed: _loadData,
+                            child: const Text('TRY AGAIN'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : _existingRequest != null
+                ? _buildRequestStatus()
+                : _buildRequestForm(),
           ),
         ),
       ),

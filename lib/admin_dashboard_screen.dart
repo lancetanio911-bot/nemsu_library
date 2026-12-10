@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'admin_attendance_screen.dart';
@@ -9,17 +8,18 @@ import 'auth_screen.dart';
 import 'supabase_config.dart';
 import 'faculty_requests_screen.dart';
 import 'library_id_management_screen.dart';
+import 'core/app_colors.dart';
+import 'core/formatters.dart';
+import 'core/ui_helpers.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
 
   @override
-  State<AdminDashboardScreen> createState() =>
-      _AdminDashboardScreenState();
+  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
 }
 
-class _AdminDashboardScreenState
-    extends State<AdminDashboardScreen> {
+class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<Map<String, dynamic>> _pendingStudents = [];
 
   bool _loading = true;
@@ -48,10 +48,7 @@ class _AdminDashboardScreenState
     return null;
   }
 
-  String _text(
-    dynamic value, [
-    String fallback = 'Not provided',
-  ]) {
+  String _text(dynamic value, [String fallback = 'Not provided']) {
     if (value == null || value.toString().trim().isEmpty) {
       return fallback;
     }
@@ -68,24 +65,11 @@ class _AdminDashboardScreenState
     return name.isEmpty ? 'Unnamed student' : name;
   }
 
-  String _formatDate(dynamic value) {
-    if (value == null) return 'Unknown';
-
-    final date = DateTime.tryParse(value.toString());
-
-    if (date == null) return 'Unknown';
-
-    final local = date.toLocal();
-
-    return '${local.month}/${local.day}/${local.year}';
-  }
+  String _formatDate(dynamic value) => formatDate(value, fallback: 'Unknown');
 
   void _showMessage(String message) {
     if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    showAppMessage(context, message);
   }
 
   // =========================================================
@@ -116,9 +100,7 @@ class _AdminDashboardScreenState
       if (adminProfile == null ||
           adminProfile['role'] != 'admin' ||
           adminProfile['account_status'] != 'active') {
-        throw Exception(
-          'Administrator access is not authorized.',
-        );
+        throw Exception('Administrator access is not authorized.');
       }
 
       // Retrieve pending student accounts that completed their student profile
@@ -205,8 +187,7 @@ class _AdminDashboardScreenState
         },
       );
 
-      final expectedStatus =
-          decision == 'approve' ? 'active' : 'rejected';
+      final expectedStatus = decision == 'approve' ? 'active' : 'rejected';
 
       if (result.toString() != expectedStatus) {
         throw Exception('Unexpected review result: $result');
@@ -224,9 +205,7 @@ class _AdminDashboardScreenState
     } catch (error) {
       if (!mounted) return;
 
-      _showMessage(
-        'Unable to review account: $error',
-      );
+      _showMessage('Unable to review account: $error');
     } finally {
       if (mounted) {
         setState(() {
@@ -240,16 +219,12 @@ class _AdminDashboardScreenState
   // STUDENT REVIEW DIALOG
   // =========================================================
 
-  Future<void> _openReviewDialog(
-    Map<String, dynamic> student,
-  ) async {
+  Future<void> _openReviewDialog(Map<String, dynamic> student) async {
     final notesController = TextEditingController();
 
-    final studentProfile =
-        _embeddedMap(student['student_profiles']);
+    final studentProfile = _embeddedMap(student['student_profiles']);
 
-    final department =
-        _embeddedMap(student['departments']);
+    final department = _embeddedMap(student['departments']);
 
     final decision = await showDialog<String>(
       context: context,
@@ -262,53 +237,30 @@ class _AdminDashboardScreenState
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _detailRow(
-                  'Name',
-                  _studentName(student),
-                ),
+                _detailRow('Name', _studentName(student)),
 
-                _detailRow(
-                  'Email',
-                  _text(student['email']),
-                ),
+                _detailRow('Email', _text(student['email'])),
 
                 _detailRow(
                   'Student Number',
                   _text(studentProfile?['student_number']),
                 ),
 
-                _detailRow(
-                  'Program',
-                  _text(studentProfile?['program']),
-                ),
+                _detailRow('Program', _text(studentProfile?['program'])),
 
-                _detailRow(
-                  'Year Level',
-                  _text(studentProfile?['year_level']),
-                ),
+                _detailRow('Year Level', _text(studentProfile?['year_level'])),
 
-                _detailRow(
-                  'Section',
-                  _text(studentProfile?['section']),
-                ),
+                _detailRow('Section', _text(studentProfile?['section'])),
 
-                _detailRow(
-                  'College',
-                  _text(department?['department_name']),
-                ),
+                _detailRow('College', _text(department?['department_name'])),
 
-                _detailRow(
-                  'Registered',
-                  _formatDate(student['created_at']),
-                ),
+                _detailRow('Registered', _formatDate(student['created_at'])),
 
                 const SizedBox(height: 20),
 
                 const Text(
                   'Administrator Notes',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
 
                 const SizedBox(height: 8),
@@ -358,11 +310,7 @@ class _AdminDashboardScreenState
 
     if (!mounted || decision == null) return;
 
-    await _reviewStudent(
-      student,
-      decision,
-      notes,
-    );
+    await _reviewStudent(student, decision, notes);
   }
 
   // =========================================================
@@ -375,22 +323,11 @@ class _AdminDashboardScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Colors.grey,
-            ),
-          ),
+          Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
 
           const SizedBox(height: 2),
 
-          Text(
-            value,
-            style: const TextStyle(
-              fontWeight: FontWeight.w500,
-            ),
-          ),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
         ],
       ),
     );
@@ -400,16 +337,12 @@ class _AdminDashboardScreenState
   // STUDENT APPLICATION CARD
   // =========================================================
 
-  Widget _buildStudentCard(
-    Map<String, dynamic> student,
-  ) {
-    final studentProfile =
-        _embeddedMap(student['student_profiles']);
+  Widget _buildStudentCard(Map<String, dynamic> student) {
+    final studentProfile = _embeddedMap(student['student_profiles']);
 
     final studentName = _studentName(student);
 
-    final isProcessing =
-        _processingUserId == student['id']?.toString();
+    final isProcessing = _processingUserId == student['id']?.toString();
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -425,21 +358,17 @@ class _AdminDashboardScreenState
               contentPadding: EdgeInsets.zero,
 
               leading: CircleAvatar(
-                backgroundColor: const Color(0xFF174A73),
+                backgroundColor: AppColors.primary,
 
                 child: Text(
                   studentName[0].toUpperCase(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                  ),
+                  style: const TextStyle(color: Colors.white),
                 ),
               ),
 
               title: Text(
                 studentName,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
 
               subtitle: Text(
@@ -451,21 +380,15 @@ class _AdminDashboardScreenState
 
             const Divider(),
 
-            Text(
-              'Student Number: ${_text(studentProfile?['student_number'])}',
-            ),
+            Text('Student Number: ${_text(studentProfile?['student_number'])}'),
 
             const SizedBox(height: 5),
 
-            Text(
-              'Program: ${_text(studentProfile?['program'])}',
-            ),
+            Text('Program: ${_text(studentProfile?['program'])}'),
 
             const SizedBox(height: 5),
 
-            Text(
-              'Year Level: ${_text(studentProfile?['year_level'])}',
-            ),
+            Text('Year Level: ${_text(studentProfile?['year_level'])}'),
 
             const SizedBox(height: 12),
 
@@ -481,19 +404,11 @@ class _AdminDashboardScreenState
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(
-                        Icons.visibility_outlined,
-                      ),
+                    : const Icon(Icons.visibility_outlined),
 
-                label: Text(
-                  isProcessing
-                      ? 'PROCESSING...'
-                      : 'REVIEW ACCOUNT',
-                ),
+                label: Text(isProcessing ? 'PROCESSING...' : 'REVIEW ACCOUNT'),
               ),
             ),
           ],
@@ -510,35 +425,23 @@ class _AdminDashboardScreenState
     return Card(
       child: ListTile(
         leading: const CircleAvatar(
-          backgroundColor: Color(0xFFE8F1FC),
-          child: Icon(
-            Icons.school,
-            color: Color(0xFF174A73),
-          ),
+          backgroundColor: AppColors.accent,
+          child: Icon(Icons.school, color: AppColors.primary),
         ),
 
         title: const Text(
           'Faculty Access Requests',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
 
-        subtitle: const Text(
-          'Review and manage faculty applications.',
-        ),
+        subtitle: const Text('Review and manage faculty applications.'),
 
-        trailing: const Icon(
-          Icons.arrow_forward_ios,
-          size: 18,
-        ),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 18),
 
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const FacultyRequestsScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const FacultyRequestsScreen()),
           );
         },
       ),
@@ -553,28 +456,20 @@ class _AdminDashboardScreenState
     return Card(
       child: ListTile(
         leading: const CircleAvatar(
-          backgroundColor: Color(0xFFE8F1FC),
-          child: Icon(
-            Icons.badge_outlined,
-            color: Color(0xFF174A73),
-          ),
+          backgroundColor: AppColors.accent,
+          child: Icon(Icons.badge_outlined, color: AppColors.primary),
         ),
 
         title: const Text(
           'Library ID Management',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
 
         subtitle: const Text(
           'Generate and print student barcodes and faculty QR codes.',
         ),
 
-        trailing: const Icon(
-          Icons.arrow_forward_ios,
-          size: 18,
-        ),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 18),
 
         onTap: () {
           Navigator.push(
@@ -596,11 +491,8 @@ class _AdminDashboardScreenState
     return Card(
       child: ListTile(
         leading: const CircleAvatar(
-          backgroundColor: Color(0xFFE8F1FC),
-          child: Icon(
-            Icons.fact_check_outlined,
-            color: Color(0xFF174A73),
-          ),
+          backgroundColor: AppColors.accent,
+          child: Icon(Icons.fact_check_outlined, color: AppColors.primary),
         ),
         title: const Text(
           'Attendance Logs & Reports',
@@ -613,9 +505,7 @@ class _AdminDashboardScreenState
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const AdminAttendanceScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const AdminAttendanceScreen()),
           );
         },
       ),
@@ -626,11 +516,8 @@ class _AdminDashboardScreenState
     return Card(
       child: ListTile(
         leading: const CircleAvatar(
-          backgroundColor: Color(0xFFE8F1FC),
-          child: Icon(
-            Icons.assessment_outlined,
-            color: Color(0xFF174A73),
-          ),
+          backgroundColor: AppColors.accent,
+          child: Icon(Icons.assessment_outlined, color: AppColors.primary),
         ),
         title: const Text(
           'Statistical Report (By Department)',
@@ -656,14 +543,22 @@ class _AdminDashboardScreenState
     return Card(
       child: ListTile(
         leading: const CircleAvatar(
-          backgroundColor: Color(0xFFE8F1FC),
-          child: Icon(Icons.emoji_events_outlined, color: Color(0xFF174A73)),
+          backgroundColor: AppColors.accent,
+          child: Icon(Icons.emoji_events_outlined, color: AppColors.primary),
         ),
-        title: const Text('Top Visitor Rankings', style: TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: const Text('Monthly top student & faculty per department (per time-in). Tie = staff decides.'),
+        title: const Text(
+          'Top Visitor Rankings',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: const Text(
+          'Monthly top student & faculty per department (per time-in). Tie = staff decides.',
+        ),
         trailing: const Icon(Icons.arrow_forward_ios, size: 18),
         onTap: () {
-          Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminRankingsScreen()));
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AdminRankingsScreen()),
+          );
         },
       ),
     );
@@ -673,11 +568,8 @@ class _AdminDashboardScreenState
     return Card(
       child: ListTile(
         leading: const CircleAvatar(
-          backgroundColor: Color(0xFFE8F1FC),
-          child: Icon(
-            Icons.business_outlined,
-            color: Color(0xFF174A73),
-          ),
+          backgroundColor: AppColors.accent,
+          child: Icon(Icons.business_outlined, color: AppColors.primary),
         ),
         title: const Text(
           'Colleges & Programs',
@@ -690,9 +582,7 @@ class _AdminDashboardScreenState
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const AdminDepartmentsScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const AdminDepartmentsScreen()),
           );
         },
       ),
@@ -716,11 +606,9 @@ class _AdminDashboardScreenState
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Sign out failed: $error'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Sign out failed: $error')));
     }
   }
 
@@ -731,12 +619,12 @@ class _AdminDashboardScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
+      backgroundColor: AppColors.background,
 
       appBar: AppBar(
         title: const Text('Library Admin Dashboard'),
 
-        backgroundColor: const Color(0xFF174A73),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
 
         actions: [
@@ -768,7 +656,7 @@ class _AdminDashboardScreenState
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF174A73),
+                color: AppColors.primary,
               ),
             ),
 
@@ -776,9 +664,7 @@ class _AdminDashboardScreenState
 
             const Text(
               'Monitor student and faculty registrations and manage account approvals.',
-              style: TextStyle(
-                color: Colors.grey,
-              ),
+              style: TextStyle(color: Colors.grey),
             ),
 
             const SizedBox(height: 22),
@@ -792,7 +678,7 @@ class _AdminDashboardScreenState
                   children: [
                     const Icon(
                       Icons.pending_actions,
-                      color: Color(0xFF174A73),
+                      color: AppColors.primary,
                       size: 40,
                     ),
 
@@ -815,7 +701,7 @@ class _AdminDashboardScreenState
                       style: const TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF174A73),
+                        color: AppColors.primary,
                       ),
                     ),
                   ],
@@ -859,10 +745,7 @@ class _AdminDashboardScreenState
             const Text(
               'Student Account Applications',
 
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 12),
@@ -872,11 +755,8 @@ class _AdminDashboardScreenState
               const Padding(
                 padding: EdgeInsets.all(32),
 
-                child: Center(
-                  child: CircularProgressIndicator(),
-                ),
+                child: Center(child: CircularProgressIndicator()),
               )
-
             // ERROR STATE
             else if (_error != null)
               Card(
@@ -896,9 +776,7 @@ class _AdminDashboardScreenState
                       const Text(
                         'Unable to load student accounts.',
 
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
 
                       const SizedBox(height: 8),
@@ -906,9 +784,7 @@ class _AdminDashboardScreenState
                       Text(
                         _error!,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 12,
-                        ),
+                        style: const TextStyle(fontSize: 12),
                       ),
 
                       const SizedBox(height: 12),
@@ -921,7 +797,6 @@ class _AdminDashboardScreenState
                   ),
                 ),
               )
-
             // EMPTY STATE
             else if (_pendingStudents.isEmpty)
               const Card(
@@ -941,9 +816,7 @@ class _AdminDashboardScreenState
                       Text(
                         'No pending student accounts.',
 
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
 
                       SizedBox(height: 6),
@@ -952,15 +825,12 @@ class _AdminDashboardScreenState
                         'New student applications will appear here.',
                         textAlign: TextAlign.center,
 
-                        style: TextStyle(
-                          color: Colors.grey,
-                        ),
+                        style: TextStyle(color: Colors.grey),
                       ),
                     ],
                   ),
                 ),
               )
-
             // PENDING STUDENT LIST
             else
               ..._pendingStudents.map(_buildStudentCard),
