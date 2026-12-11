@@ -20,6 +20,14 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
 
   final _studentNumberController = TextEditingController();
   final _sectionController = TextEditingController();
+  final _middleNameController = TextEditingController();
+  final _nicknameController = TextEditingController();
+  final _usernameController = TextEditingController();
+  final _birthDateController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _emergencyNameController = TextEditingController();
+  final _emergencyNumberController = TextEditingController();
+  final _altNumberController = TextEditingController();
 
   List<Map<String, dynamic>> _colleges = [];
   List<Map<String, dynamic>> _programs = [];
@@ -27,6 +35,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   int? _collegeId;
   int? _yearLevel = 1;
   String? _selectedProgram;
+  String? _gender;
+  String? _civilStatus;
+  DateTime? _birthDate;
 
   bool _loadingColleges = true;
   bool _loadingPrograms = false;
@@ -45,6 +56,14 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   void dispose() {
     _studentNumberController.dispose();
     _sectionController.dispose();
+    _middleNameController.dispose();
+    _nicknameController.dispose();
+    _usernameController.dispose();
+    _birthDateController.dispose();
+    _addressController.dispose();
+    _emergencyNameController.dispose();
+    _emergencyNumberController.dispose();
+    _altNumberController.dispose();
     super.dispose();
   }
 
@@ -125,6 +144,29 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     showAppMessage(context, message);
   }
 
+  Future<void> _pickBirthDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _birthDate ?? DateTime(now.year - 16, now.month, now.day),
+      firstDate: DateTime(1950),
+      lastDate: now,
+      helpText: 'Select your date of birth',
+    );
+    if (picked == null) return;
+    setState(() {
+      _birthDate = picked;
+      _birthDateController.text =
+          '${picked.month.toString().padLeft(2, '0')}/'
+          '${picked.day.toString().padLeft(2, '0')}/${picked.year}';
+    });
+  }
+
+  String? _optional(String value) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
   Future<void> _submitProfile() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -159,6 +201,18 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
               ? null
               : _sectionController.text.trim(),
           'p_department_id': _collegeId,
+          'p_middle_name': _optional(_middleNameController.text),
+          'p_gender': _gender,
+          'p_date_of_birth': _birthDate?.toIso8601String().substring(0, 10),
+          'p_civil_status': _civilStatus,
+          'p_home_address': _optional(_addressController.text),
+          'p_emergency_contact_name': _optional(_emergencyNameController.text),
+          'p_emergency_contact_number': _optional(
+            _emergencyNumberController.text,
+          ),
+          'p_nickname': _optional(_nicknameController.text),
+          'p_alternate_contact_number': _optional(_altNumberController.text),
+          'p_username': _optional(_usernameController.text),
         },
       );
 
@@ -285,7 +339,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       initialValue: _selectedProgram,
       isExpanded: true,
       decoration: const InputDecoration(
-        labelText: 'Academic Program',
+        labelText: 'Course / Program',
         prefixIcon: Icon(Icons.menu_book_outlined),
         border: OutlineInputBorder(),
       ),
@@ -365,6 +419,229 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                       ),
 
                       const SizedBox(height: 28),
+
+                      // PATRON PERSONAL INFORMATION
+                      const Text(
+                        'Personal Information',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
+
+                      const SizedBox(height: 4),
+
+                      const Text(
+                        'Based on the Library Patron Information Form.',
+                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      TextFormField(
+                        controller: _middleNameController,
+                        maxLength: 60,
+                        decoration: const InputDecoration(
+                          labelText: 'Middle Name',
+                          hintText: 'Enter your middle name',
+                          prefixIcon: Icon(Icons.person_outline),
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      TextFormField(
+                        controller: _nicknameController,
+                        maxLength: 60,
+                        decoration: const InputDecoration(
+                          labelText: 'Nickname',
+                          hintText: 'Enter your nickname',
+                          prefixIcon: Icon(Icons.badge_outlined),
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      TextFormField(
+                        controller: _usernameController,
+                        maxLength: 30,
+                        autocorrect: false,
+                        decoration: const InputDecoration(
+                          labelText: 'Username',
+                          hintText: 'Letters, numbers, dot, or underscore',
+                          prefixIcon: Icon(Icons.alternate_email),
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) {
+                          final username = value?.trim() ?? '';
+                          if (username.isEmpty) {
+                            return 'Enter your username.';
+                          }
+                          if (username.length < 3) {
+                            return 'Username must be at least 3 characters.';
+                          }
+                          if (!RegExp(r'^[A-Za-z0-9._]+$').hasMatch(username)) {
+                            return 'Use only letters, numbers, dot, or underscore.';
+                          }
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      DropdownButtonFormField<String>(
+                        initialValue: _gender,
+                        decoration: const InputDecoration(
+                          labelText: 'Gender',
+                          prefixIcon: Icon(Icons.wc_outlined),
+                          border: OutlineInputBorder(),
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'Male', child: Text('Male')),
+                          DropdownMenuItem(
+                            value: 'Female',
+                            child: Text('Female'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Other',
+                            child: Text('Other'),
+                          ),
+                        ],
+                        onChanged: _saving
+                            ? null
+                            : (value) {
+                                setState(() => _gender = value);
+                              },
+                        validator: (value) {
+                          if (value == null) {
+                            return 'Select your gender.';
+                          }
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      TextFormField(
+                        controller: _birthDateController,
+                        readOnly: true,
+                        onTap: _saving ? null : _pickBirthDate,
+                        decoration: const InputDecoration(
+                          labelText: 'Date of Birth',
+                          prefixIcon: Icon(Icons.cake_outlined),
+                          suffixIcon: Icon(Icons.calendar_month),
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Select your date of birth.';
+                          }
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      DropdownButtonFormField<String>(
+                        initialValue: _civilStatus,
+                        decoration: const InputDecoration(
+                          labelText: 'Civil Status',
+                          prefixIcon: Icon(Icons.family_restroom),
+                          border: OutlineInputBorder(),
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'Single',
+                            child: Text('Single'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Married',
+                            child: Text('Married'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Widowed',
+                            child: Text('Widowed'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Separated',
+                            child: Text('Separated'),
+                          ),
+                        ],
+                        onChanged: _saving
+                            ? null
+                            : (value) {
+                                setState(() => _civilStatus = value);
+                              },
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      TextFormField(
+                        controller: _addressController,
+                        maxLines: 2,
+                        maxLength: 200,
+                        decoration: const InputDecoration(
+                          labelText: 'Home Address',
+                          hintText: 'House no., street, barangay, municipality',
+                          prefixIcon: Icon(Icons.home_outlined),
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Enter your home address.';
+                          }
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      TextFormField(
+                        controller: _altNumberController,
+                        keyboardType: TextInputType.phone,
+                        maxLength: 20,
+                        decoration: const InputDecoration(
+                          labelText: 'Cell No. 2 (optional)',
+                          hintText: 'Example: 09XXXXXXXXX',
+                          prefixIcon: Icon(Icons.phone_android_outlined),
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      TextFormField(
+                        controller: _emergencyNameController,
+                        maxLength: 100,
+                        decoration: const InputDecoration(
+                          labelText: 'Contact Person',
+                          prefixIcon: Icon(Icons.contact_emergency_outlined),
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      TextFormField(
+                        controller: _emergencyNumberController,
+                        keyboardType: TextInputType.phone,
+                        maxLength: 20,
+                        decoration: const InputDecoration(
+                          labelText: "Contact Person's Number",
+                          hintText: 'Example: 09XXXXXXXXX',
+                          prefixIcon: Icon(Icons.phone_outlined),
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      const Divider(),
+
+                      const SizedBox(height: 16),
 
                       // CONTACT NUMBER AND PROFILE PHOTO
                       RegistrationDetailsSection(key: _registrationDetailsKey),

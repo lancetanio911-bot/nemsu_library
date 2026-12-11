@@ -6,7 +6,14 @@ import 'supabase_config.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await SupabaseConfig.initialize();
+  String? configError;
+  try {
+    await SupabaseConfig.initialize();
+  } catch (e) {
+    configError = e.toString();
+  }
 
-  runApp(const LibraryAttendanceApp(adminScannerOnly: false));
+  runApp(
+    LibraryAttendanceApp(adminScannerOnly: false, configError: configError),
+  );
 }

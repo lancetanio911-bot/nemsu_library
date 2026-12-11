@@ -13,8 +13,7 @@ class AdminRankingsScreen extends StatefulWidget {
 class _AdminRankingsScreenState extends State<AdminRankingsScreen> {
   bool _loading = true;
   String? _error;
-  late int _year;
-  late int _month;
+  late DateTimeRange _range;
   List<Map<String, dynamic>> _departments = [];
   List<Map<String, dynamic>> _attendance = [];
 
@@ -22,31 +21,35 @@ class _AdminRankingsScreenState extends State<AdminRankingsScreen> {
   void initState() {
     super.initState();
     final now = DateTime.now();
-    _year = now.year;
-    _month = now.month;
+    _range = DateTimeRange(
+      start: DateTime(now.year, now.month, 1),
+      end: DateTime(now.year, now.month + 1, 0),
+    );
     _load();
   }
 
-  DateTime get _monthStart => DateTime(_year, _month, 1);
-  DateTime get _monthEnd => DateTime(_year, _month + 1, 0);
-  String get _monthLabel {
-    const names = [
-      '',
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
-    ];
-    return '${names[_month]} $_year';
-  }
+  DateTime get _rangeStart => _range.start;
+  DateTime get _rangeEnd => _range.end;
+
+  static const _monthNames = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  String _fmtDate(DateTime d) => '${_monthNames[d.month - 1]} ${d.day}, ${d.year}';
+
+  String get _rangeLabel =>
+      '${_fmtDate(_rangeStart)} - ${_fmtDate(_rangeEnd)}';
 
   bool _counts(Map<String, dynamic> row) {
     final status = (row['attendance_status'] ?? '').toString();
@@ -87,8 +90,8 @@ class _AdminRankingsScreenState extends State<AdminRankingsScreen> {
           .from('departments')
           .select('id, department_name')
           .order('department_name');
-      final start = _monthStart.toIso8601String().substring(0, 10);
-      final end = _monthEnd.toIso8601String().substring(0, 10);
+      final start = _rangeStart.toIso8601String().substring(0, 10);
+      final end = _rangeEnd.toIso8601String().substring(0, 10);
       final attRes = await supabase
           .from('attendance')
           .select(
@@ -110,19 +113,16 @@ class _AdminRankingsScreenState extends State<AdminRankingsScreen> {
     }
   }
 
-  Future<void> _pickMonth() async {
-    final picked = await showDatePicker(
+  Future<void> _pickRange() async {
+    final picked = await showDateRangePicker(
       context: context,
-      initialDate: _monthStart,
+      initialDateRange: _range,
       firstDate: DateTime(2020),
       lastDate: DateTime(DateTime.now().year + 2),
-      helpText: 'Select any day in the award month',
+      helpText: 'Select the recognition period',
     );
     if (picked == null) return;
-    setState(() {
-      _year = picked.year;
-      _month = picked.month;
-    });
+    setState(() => _range = picked);
     await _load();
   }
 
@@ -222,7 +222,9 @@ class _AdminRankingsScreenState extends State<AdminRankingsScreen> {
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Text('Month: $_monthLabel  •  NEMSU - Lianga Campus'),
+                          Text(
+                            'Period: $_rangeLabel  •  NEMSU - Lianga Campus',
+                          ),
                           const SizedBox(height: 6),
                           const Text(
                             'Rule: count = per time-in (entered library), excluding voided. Separate Student/Faculty ranking per department. Ties are flagged for staff decision.',
@@ -230,9 +232,9 @@ class _AdminRankingsScreenState extends State<AdminRankingsScreen> {
                           ),
                           const SizedBox(height: 10),
                           OutlinedButton.icon(
-                            onPressed: _pickMonth,
-                            icon: const Icon(Icons.calendar_month),
-                            label: const Text('Change Month'),
+                            onPressed: _pickRange,
+                            icon: const Icon(Icons.date_range),
+                            label: const Text('Change Period'),
                           ),
                         ],
                       ),
@@ -287,7 +289,7 @@ class _AdminRankingsScreenState extends State<AdminRankingsScreen> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'No visits recorded for this month.',
+            'No visits recorded for this period.',
             style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
         ],

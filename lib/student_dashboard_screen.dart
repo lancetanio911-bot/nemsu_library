@@ -112,11 +112,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       case 'completed':
         return Colors.green;
 
-      case 'open':
+      case 'inside':
         return Colors.blue;
-
-      case 'incomplete':
-        return Colors.orange;
 
       case 'voided':
         return Colors.grey;
@@ -226,7 +223,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         _attendance = List<Map<String, dynamic>>.from(attendanceResponse);
 
         _notifications = List<Map<String, dynamic>>.from(notificationResponse);
-        _libraryIdApplication = _libraryIdApplication; // set below
       });
       Map<String, dynamic>? idApp;
       try {

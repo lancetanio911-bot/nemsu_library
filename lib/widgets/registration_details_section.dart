@@ -143,7 +143,7 @@ class RegistrationDetailsSectionState
           keyboardType: TextInputType.phone,
           maxLength: 20,
           decoration: const InputDecoration(
-            labelText: 'Contact Number',
+            labelText: 'Cell No. 1',
             hintText: 'Example: 09XXXXXXXXX',
             prefixIcon: Icon(Icons.phone_outlined),
             border: OutlineInputBorder(),

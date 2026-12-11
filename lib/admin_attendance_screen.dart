@@ -80,10 +80,8 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
     switch (status) {
       case 'completed':
         return Colors.green;
-      case 'open':
+      case 'inside':
         return Colors.blue;
-      case 'incomplete':
-        return Colors.orange;
       case 'voided':
         return Colors.grey;
       default:
@@ -238,7 +236,7 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
   }
 
   int get _currentlyInsideCount =>
-      _records.where((r) => r['attendance_status'] == 'open').length;
+      _records.where((r) => r['attendance_status'] == 'inside').length;
 
   int get _todayVisitsCount {
     final now = DateTime.now();
@@ -329,6 +327,93 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
       await _loadAttendance();
     } catch (error) {
       _showMessage('Unable to record time-out: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _updatingAttendanceId = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _voidAttendance(Map<String, dynamic> record) async {
+    final recordId = record['id'];
+    if (recordId == null) return;
+
+    final user = _usersById[record['user_id']?.toString()];
+    final notesController = TextEditingController(
+      text: record['remarks']?.toString() ?? '',
+    );
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Void Attendance Record'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Void the visit of ${_userName(user)}? '
+                'It will be excluded from reports and rankings.',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Visit Date: ${_formatDate(record['visit_date'])}',
+                style: const TextStyle(fontSize: 13, color: Colors.grey),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: notesController,
+                maxLines: 2,
+                maxLength: 300,
+                decoration: const InputDecoration(
+                  labelText: 'Reason (optional)',
+                  hintText: 'e.g., Duplicate scan / invalid visit',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('CANCEL'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('VOID RECORD'),
+            ),
+          ],
+        );
+      },
+    );
+
+    final notes = notesController.text.trim();
+    notesController.dispose();
+
+    if (confirmed != true) return;
+
+    setState(() {
+      _updatingAttendanceId = recordId.toString();
+    });
+
+    try {
+      await SupabaseConfig.client.rpc(
+        'void_attendance',
+        params: {
+          'p_attendance_id': int.tryParse(recordId.toString()),
+          'p_notes': notes.isEmpty ? null : notes,
+        },
+      );
+
+      _showMessage('Attendance record voided successfully.');
+      await _loadAttendance();
+    } catch (error) {
+      _showMessage('Unable to void attendance: $error');
     } finally {
       if (mounted) {
         setState(() {
@@ -527,16 +612,12 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                   items: const [
                     DropdownMenuItem(value: 'all', child: Text('All Statuses')),
                     DropdownMenuItem(
-                      value: 'open',
+                      value: 'inside',
                       child: Text('Inside (Open)'),
                     ),
                     DropdownMenuItem(
                       value: 'completed',
                       child: Text('Completed'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'incomplete',
-                      child: Text('Incomplete'),
                     ),
                     DropdownMenuItem(value: 'voided', child: Text('Voided')),
                   ],
@@ -591,7 +672,7 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
     final user = _usersById[record['user_id']?.toString()];
     final status = _text(record['attendance_status'], 'unknown');
     final color = _statusColor(status);
-    final isOpenOrIncomplete = status == 'open' || status == 'incomplete';
+    final isOpenOrIncomplete = status == 'inside';
     final isUpdating = _updatingAttendanceId == record['id']?.toString();
 
     return Card(
@@ -675,6 +756,18 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                   label: Text(
                     isUpdating ? 'UPDATING...' : 'RECORD MANUAL TIME-OUT',
                   ),
+                ),
+              ),
+            ],
+            if (status != 'voided' && status != 'unknown') ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: isUpdating ? null : () => _voidAttendance(record),
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                  icon: const Icon(Icons.block),
+                  label: const Text('VOID RECORD'),
                 ),
               ),
             ],

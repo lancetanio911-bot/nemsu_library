@@ -99,10 +99,8 @@ class _FacultyDashboardScreenState extends State<FacultyDashboardScreen> {
     switch (status) {
       case 'completed':
         return Colors.green;
-      case 'open':
+      case 'inside':
         return Colors.blue;
-      case 'incomplete':
-        return Colors.orange;
       case 'voided':
         return Colors.grey;
       default:

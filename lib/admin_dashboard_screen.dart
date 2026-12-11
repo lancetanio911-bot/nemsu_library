@@ -8,6 +8,7 @@ import 'auth_screen.dart';
 import 'supabase_config.dart';
 import 'faculty_requests_screen.dart';
 import 'library_id_management_screen.dart';
+import 'admin_patrons_screen.dart';
 import 'core/app_colors.dart';
 import 'core/formatters.dart';
 import 'core/ui_helpers.dart';
@@ -484,6 +485,39 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // =========================================================
+  // PATRON MANAGEMENT NAVIGATION
+  // =========================================================
+
+  Widget _buildPatronsCard() {
+    return Card(
+      child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: AppColors.accent,
+          child: Icon(Icons.groups_outlined, color: AppColors.primary),
+        ),
+
+        title: const Text(
+          'Patron Management',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+
+        subtitle: const Text(
+          'View students and faculty, update contact/college, suspend or reactivate accounts.',
+        ),
+
+        trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AdminPatronsScreen()),
+          );
+        },
+      ),
+    );
+  }
+
+  // =========================================================
   // ATTENDANCE LOGS & DEPARTMENTS NAVIGATION
   // =========================================================
 
@@ -551,7 +585,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: const Text(
-          'Monthly top student & faculty per department (per time-in). Tie = staff decides.',
+          'Top student & faculty per department for a chosen period (per time-in). Tie = staff decides.',
         ),
         trailing: const Icon(Icons.arrow_forward_ios, size: 18),
         onTap: () {
@@ -718,6 +752,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
             // LIBRARY ID MANAGEMENT NAVIGATION
             _buildLibraryIdManagementCard(),
+
+            const SizedBox(height: 12),
+
+            // PATRON MANAGEMENT NAVIGATION
+            _buildPatronsCard(),
 
             const SizedBox(height: 12),
 

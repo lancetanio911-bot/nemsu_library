@@ -859,6 +859,9 @@ class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
                       ? null
                       : () async {
                           setDialogState(() => saving = true);
+                          if (mounted) {
+                            setState(() => _updatingStatusUserId = userId);
+                          }
                           try {
                             await SupabaseConfig.client.rpc(
                               'set_library_id_status',
@@ -888,6 +891,10 @@ class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
                                 content: Text('Unable to update status: $e'),
                               ),
                             );
+                          } finally {
+                            if (mounted) {
+                              setState(() => _updatingStatusUserId = null);
+                            }
                           }
                         },
                   child: saving
