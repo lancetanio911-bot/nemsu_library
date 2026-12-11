@@ -25,6 +25,7 @@ class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
 
   final ImagePicker _imagePicker = ImagePicker();
   final Map<String, Future<String?>> _photoUrlFutures = {};
+  final TextEditingController _searchController = TextEditingController();
 
   List<Map<String, dynamic>> _users = [];
   final Map<String, Map<String, dynamic>> _idApplications = {};
@@ -33,11 +34,19 @@ class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
   String? _error;
   String? _generatingUserId;
   String? _updatingStatusUserId;
+  String _searchQuery = '';
+  String _roleFilter = 'all';
 
   @override
   void initState() {
     super.initState();
     _loadActiveUsers();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadActiveUsers() async {
@@ -69,7 +78,9 @@ class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
           .from('user_profiles')
           .select(
             'id, email, first_name, middle_name, last_name, role, '
-            'contact_number, profile_photo_url',
+            'contact_number, profile_photo_url, '
+            'student_profiles(student_number, program, year_level, section), '
+            'faculty_profiles(employee_number, position)',
           )
           .eq('account_status', 'active')
           .inFilter('role', ['student', 'faculty'])
@@ -109,6 +120,40 @@ class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
         });
       }
     }
+  }
+
+  Map<String, dynamic>? _embeddedMap(dynamic value) {
+    if (value is Map) return Map<String, dynamic>.from(value);
+    if (value is List && value.isNotEmpty && value.first is Map) {
+      return Map<String, dynamic>.from(value.first);
+    }
+    return null;
+  }
+
+  String _patronIdNumber(Map<String, dynamic> user) {
+    if (user['role'] == 'student') {
+      return _embeddedMap(user['student_profiles'])?['student_number']
+              ?.toString() ??
+          '';
+    }
+    return _embeddedMap(user['faculty_profiles'])?['employee_number']
+            ?.toString() ??
+        '';
+  }
+
+  List<Map<String, dynamic>> get _filteredUsers {
+    final query = _searchQuery.trim().toLowerCase();
+    return _users.where((user) {
+      final role = user['role']?.toString() ?? '';
+      if (_roleFilter != 'all' && role != _roleFilter) return false;
+      if (query.isEmpty) return true;
+      final name = _userName(user).toLowerCase();
+      final email = (user['email']?.toString() ?? '').toLowerCase();
+      final idNum = _patronIdNumber(user).toLowerCase();
+      return name.contains(query) ||
+          email.contains(query) ||
+          idNum.contains(query);
+    }).toList();
   }
 
   String _userName(Map<String, dynamic> user) {
@@ -257,7 +302,7 @@ class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
                                       }
                                     },
                               icon: const Icon(Icons.photo_library),
-                              label: const Text('Choose 1 Ã— 1 Photo'),
+                              label: const Text('Choose 1x1 Photo'),
                             ),
                           ],
                         );
@@ -596,7 +641,7 @@ class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
                               ? pw.Image(photo, fit: pw.BoxFit.cover)
                               : pw.Center(
                                   child: pw.Text(
-                                    '1 Ã— 1 PHOTO',
+                                    '1x1 PHOTO',
                                     textAlign: pw.TextAlign.center,
                                     style: const pw.TextStyle(fontSize: 6),
                                   ),
@@ -667,7 +712,8 @@ class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
                       data: identifier,
                       width: 60 * PdfPageFormat.mm,
                       height: 10 * PdfPageFormat.mm,
-                      drawText: false,
+                      drawText: true,
+                      textStyle: const pw.TextStyle(fontSize: 6),
                     )
                   else
                     pw.BarcodeWidget(
@@ -676,9 +722,16 @@ class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
                       width: 15 * PdfPageFormat.mm,
                       height: 15 * PdfPageFormat.mm,
                     ),
+                  if (!isStudent) ...[
+                    pw.SizedBox(height: 1),
+                    pw.Text(
+                      'ID: $identifier',
+                      style: const pw.TextStyle(fontSize: 5.5),
+                    ),
+                  ],
                   pw.SizedBox(height: 2),
                   pw.Text(
-                    'NEMSU LIBRARY â€¢ AUTHORIZED USER',
+                    'NEMSU LIBRARY - AUTHORIZED USER',
                     style: const pw.TextStyle(fontSize: 5),
                   ),
                 ],
@@ -977,7 +1030,8 @@ class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                isStudent ? 'Student â€¢ Barcode' : 'Faculty â€¢ QR Code',
+                '${isStudent ? 'Student • Barcode' : 'Faculty • QR Code'}'
+                '${_patronIdNumber(user).isEmpty ? '' : '  •  ID: ${_patronIdNumber(user)}'}',
                 style: const TextStyle(
                   color: AppColors.primary,
                   fontWeight: FontWeight.w600,
@@ -1076,20 +1130,78 @@ class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
                       'Student accounts',
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
-                    Text('Code 128 barcode with student information.'),
+                    Text('Code 128 barcode generated from their Student ID.'),
                     SizedBox(height: 10),
                     Text(
                       'Faculty accounts',
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
-                    Text('QR code with faculty information.'),
+                    Text('QR code generated from their Employee ID.'),
                     SizedBox(height: 10),
-                    Text('Photo size: 1 Ã— 1 inch on the printed ID.'),
+                    Text('Photo size: 1 x 1 inch on the printed ID.'),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: _searchController,
+                      decoration: InputDecoration(
+                        labelText: 'Search by Student/Employee ID, name, or email',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _searchQuery.isEmpty
+                            ? null
+                            : IconButton(
+                                icon: const Icon(Icons.clear),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _searchQuery = '');
+                                },
+                              ),
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: (v) => setState(() => _searchQuery = v),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Text(
+                          'Filter: ',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(width: 8),
+                        DropdownButton<String>(
+                          value: _roleFilter,
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'all',
+                              child: Text('All Patrons'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'student',
+                              child: Text('Students'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'faculty',
+                              child: Text('Faculty'),
+                            ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setState(() => _roleFilter = v);
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
             if (_loading)
               const Center(
                 child: Padding(
@@ -1121,13 +1233,13 @@ class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
                   ),
                 ),
               )
-            else if (_users.isEmpty)
+            else if (_filteredUsers.isEmpty)
               const Card(
                 child: Padding(
                   padding: EdgeInsets.all(25),
                   child: Center(
                     child: Text(
-                      'No active student or faculty accounts found.',
+                      'No matching active student or faculty accounts found.',
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -1135,14 +1247,14 @@ class _LibraryIdManagementScreenState extends State<LibraryIdManagementScreen> {
               )
             else ...[
               Text(
-                'Active Accounts (${_users.length})',
+                'Active Accounts (${_filteredUsers.length})',
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 12),
-              ..._users.map(_buildUserCard),
+              ..._filteredUsers.map(_buildUserCard),
             ],
           ],
         ),

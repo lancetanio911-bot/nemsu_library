@@ -702,7 +702,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                           border: OutlineInputBorder(),
                         ),
                         items: List.generate(
-                          6,
+                          4,
                           (index) => DropdownMenuItem<int>(
                             value: index + 1,
                             child: Text('Year ${index + 1}'),

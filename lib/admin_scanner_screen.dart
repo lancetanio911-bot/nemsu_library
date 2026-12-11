@@ -8,6 +8,8 @@ import 'core/app_colors.dart';
 
 enum ScannerMode { student, faculty }
 
+enum ScanActionMode { timeIn, timeOut }
+
 class AdminScannerScreen extends StatefulWidget {
   const AdminScannerScreen({super.key});
 
@@ -20,8 +22,12 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
   late final LibraryIdentifierService _identifierService;
 
   ScannerMode _scannerMode = ScannerMode.student;
+  ScanActionMode _actionMode = ScanActionMode.timeIn;
 
   bool _isHandlingDetection = false;
+
+  String get _requestedAction =>
+      _actionMode == ScanActionMode.timeIn ? 'time_in' : 'time_out';
 
   @override
   void initState() {
@@ -129,11 +135,14 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
     try {
       // Send the identifier to the Supabase Edge Function.
       // The backend handles HMAC hashing and attendance processing.
-      final result = await _identifierService.processScan(rawValue);
+      final result = await _identifierService.processScan(
+        rawValue,
+        requestedAction: _requestedAction,
+      );
 
       if (!mounted) return;
 
-      await _showAttendanceResult(result, format);
+      await _showAttendanceResult(result, format.name);
     } catch (error) {
       debugPrint('Attendance processing failed: $error');
 
@@ -148,13 +157,15 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
 
   Future<void> _showAttendanceResult(
     AttendanceScanResult result,
-    BarcodeFormat format,
+    String formatLabel,
   ) async {
     final bool isSuccess = result.success;
+    final bool isPendingConfirm = isSuccess && result.status == 'pending';
 
     final String actionTitle = switch (result.action) {
-      'time_in' => 'TIME-IN RECORDED',
-      'time_out' => 'TIME-OUT RECORDED',
+      'time_in' => isPendingConfirm ? 'TIME-IN SENT TO PC' : 'TIME-IN RECORDED',
+      'time_out' =>
+        isPendingConfirm ? 'TIME-OUT SENT TO PC' : 'TIME-OUT RECORDED',
       'rejected' => 'SCAN REJECTED',
       _ => isSuccess ? 'SCAN SUCCESSFUL' : 'SCAN FAILED',
     };
@@ -164,11 +175,17 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
       result.lastName,
     ].where((name) => name != null && name.trim().isNotEmpty).join(' ');
 
-    final IconData resultIcon = isSuccess
+    final IconData resultIcon = isPendingConfirm
+        ? Icons.send_to_mobile_outlined
+        : isSuccess
         ? Icons.check_circle_outline
         : Icons.error_outline;
 
-    final Color resultColor = isSuccess ? Colors.green : Colors.red;
+    final Color resultColor = isPendingConfirm
+        ? AppColors.primary
+        : isSuccess
+        ? Colors.green
+        : Colors.red;
 
     await showDialog<void>(
       context: context,
@@ -191,6 +208,18 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
                 ),
                 const SizedBox(height: 5),
               ],
+              if (result.identifierNumber != null &&
+                  result.identifierNumber!.isNotEmpty) ...[
+                Text(
+                  'ID: ${result.identifierNumber}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+              ],
               if (result.role != null && result.role!.isNotEmpty) ...[
                 Text(
                   result.role!.toUpperCase(),
@@ -201,11 +230,18 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
               Text(result.message, textAlign: TextAlign.center),
               const SizedBox(height: 12),
               Text(
-                'Format: ${format.name}',
+                'Source: $formatLabel',
                 style: const TextStyle(fontSize: 12, color: Colors.grey),
               ),
+              if (result.queueId != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Queue #${result.queueId}',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
               if (result.attendanceId != null) ...[
-                const SizedBox(height: 5),
+                const SizedBox(height: 4),
                 Text(
                   'Attendance ID: ${result.attendanceId}',
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
@@ -224,6 +260,68 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
         );
       },
     );
+  }
+
+  Future<void> _enterIdManually() async {
+    final controller = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Enter Student / Employee ID'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Student ID or Employee ID',
+            hintText: 'e.g. 1002911',
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: (v) {
+            if (v.trim().isNotEmpty) Navigator.pop(dialogContext, v.trim());
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final v = controller.text.trim();
+              if (v.isNotEmpty) Navigator.pop(dialogContext, v);
+            },
+            child: const Text('SEND SCAN'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (code == null || !mounted) return;
+
+    _isHandlingDetection = true;
+    try {
+      await _controller.stop();
+      if (!mounted) return;
+      final result = await _identifierService.processScan(
+        code,
+        requestedAction: _requestedAction,
+      );
+      if (!mounted) return;
+      await _showAttendanceResult(result, 'Manual Entry');
+    } catch (error) {
+      if (mounted) {
+        await _showErrorDialog(
+          'The attendance request could not be completed.\n\n$error',
+        );
+      }
+    } finally {
+      if (mounted) {
+        _isHandlingDetection = false;
+        try {
+          await _controller.start();
+        } catch (_) {}
+      }
+    }
   }
 
   Future<void> _showErrorDialog(String message) async {
@@ -259,6 +357,42 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
     } catch (error) {
       debugPrint('Unable to change scanner mode: $error');
     }
+  }
+
+  Widget _buildActionSelector() {
+    final isTimeIn = _actionMode == ScanActionMode.timeIn;
+    return SegmentedButton<ScanActionMode>(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return isTimeIn ? Colors.green.shade700 : Colors.orange.shade800;
+          }
+          return null;
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return Colors.white;
+          }
+          return null;
+        }),
+      ),
+      segments: const [
+        ButtonSegment<ScanActionMode>(
+          value: ScanActionMode.timeIn,
+          label: Text('TIME-IN'),
+          icon: Icon(Icons.login),
+        ),
+        ButtonSegment<ScanActionMode>(
+          value: ScanActionMode.timeOut,
+          label: Text('TIME-OUT'),
+          icon: Icon(Icons.logout),
+        ),
+      ],
+      selected: {_actionMode},
+      onSelectionChanged: (selection) {
+        setState(() => _actionMode = selection.first);
+      },
+    );
   }
 
   Widget _buildModeSelector() {
@@ -384,10 +518,14 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
             ),
             const SizedBox(height: 6),
             const Text(
-              'Select an account type before scanning.',
+              'Select Time-In / Time-Out and account type before scanning.',
               style: TextStyle(color: Colors.grey),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 16),
+
+            _buildActionSelector(),
+
+            const SizedBox(height: 12),
 
             _buildModeSelector(),
 
@@ -434,6 +572,14 @@ class _AdminScannerScreenState extends State<AdminScannerScreen> {
               onPressed: _toggleFlashlight,
               icon: const Icon(Icons.flashlight_on),
               label: const Text('Toggle Flashlight'),
+            ),
+
+            const SizedBox(height: 10),
+
+            FilledButton.icon(
+              onPressed: _enterIdManually,
+              icon: const Icon(Icons.keyboard_alt_outlined),
+              label: const Text('Enter Student / Employee ID Manually'),
             ),
 
             const SizedBox(height: 12),

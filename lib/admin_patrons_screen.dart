@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'supabase_config.dart';
 import 'core/app_colors.dart';
 import 'core/ui_helpers.dart';
+import 'widgets/patron_form_dialog.dart';
 
 class AdminPatronsScreen extends StatefulWidget {
   const AdminPatronsScreen({super.key});
@@ -14,6 +15,7 @@ class AdminPatronsScreen extends StatefulWidget {
 class _AdminPatronsScreenState extends State<AdminPatronsScreen> {
   List<Map<String, dynamic>> _users = [];
   List<Map<String, dynamic>> _departments = [];
+  List<Map<String, dynamic>> _programs = [];
 
   bool _loading = true;
   String? _error;
@@ -101,12 +103,21 @@ class _AdminPatronsScreenState extends State<AdminPatronsScreen> {
           .select('id, department_name')
           .order('department_name');
 
+      final programResponse = await supabase
+          .from('programs')
+          .select('id, college_id, program_name')
+          .order('program_name');
+
       final userResponse = await supabase
           .from('user_profiles')
           .select(
-            'id, email, first_name, middle_name, last_name, role, '
+            'id, email, username, first_name, middle_name, last_name, role, '
             'account_status, contact_number, department_id, created_at, '
-            'departments(department_name)',
+            'departments(department_name), '
+            'student_profiles(student_number, program, year_level, nickname, '
+            'gender, date_of_birth, home_address, emergency_contact_name, '
+            'emergency_contact_number), '
+            'faculty_profiles(employee_number, position)',
           )
           .inFilter('role', ['student', 'faculty'])
           .order('last_name');
@@ -115,6 +126,7 @@ class _AdminPatronsScreenState extends State<AdminPatronsScreen> {
 
       setState(() {
         _departments = List<Map<String, dynamic>>.from(departmentResponse);
+        _programs = List<Map<String, dynamic>>.from(programResponse);
         _users = List<Map<String, dynamic>>.from(userResponse);
       });
     } catch (error) {
@@ -123,6 +135,24 @@ class _AdminPatronsScreenState extends State<AdminPatronsScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  String _idNumber(Map<String, dynamic> user) {
+    final sp = _embeddedMap(user['student_profiles']);
+    final fp = _embeddedMap(user['faculty_profiles']);
+    if (user['role'] == 'student') {
+      return _text(sp?['student_number'], '');
+    }
+    return _text(fp?['employee_number'], '');
+  }
+
+  String _courseOrPosition(Map<String, dynamic> user) {
+    if (user['role'] == 'student') {
+      final sp = _embeddedMap(user['student_profiles']);
+      return _text(sp?['program'], '');
+    }
+    final fp = _embeddedMap(user['faculty_profiles']);
+    return _text(fp?['position'], '');
   }
 
   List<Map<String, dynamic>> get _filteredUsers {
@@ -139,9 +169,15 @@ class _AdminPatronsScreenState extends State<AdminPatronsScreen> {
         final name = _userName(user).toLowerCase();
         final email = _text(user['email'], '').toLowerCase();
         final dept = _departmentName(user).toLowerCase();
+        final idNum = _idNumber(user).toLowerCase();
+        final course = _courseOrPosition(user).toLowerCase();
+        final username = _text(user['username'], '').toLowerCase();
         if (!name.contains(query) &&
             !email.contains(query) &&
-            !dept.contains(query)) {
+            !dept.contains(query) &&
+            !idNum.contains(query) &&
+            !course.contains(query) &&
+            !username.contains(query)) {
           return false;
         }
       }
@@ -165,145 +201,26 @@ class _AdminPatronsScreenState extends State<AdminPatronsScreen> {
     }
   }
 
+  Future<void> _addPatron() async {
+    final saved = await PatronFormDialog.show(
+      context,
+      departments: _departments,
+      programs: _programs,
+    );
+    if (saved) {
+      _showMessage('Patron added successfully.');
+      await _loadData();
+    }
+  }
+
   Future<void> _editUser(Map<String, dynamic> user) async {
-    final userId = user['id'].toString();
-    final contactController = TextEditingController(
-      text: user['contact_number']?.toString() ?? '',
+    final saved = await PatronFormDialog.show(
+      context,
+      departments: _departments,
+      programs: _programs,
+      existingUser: user,
     );
-
-    final currentDept = int.tryParse(user['department_id']?.toString() ?? '');
-    final availableIds = _departments
-        .map((d) => (d['id'] as num).toInt())
-        .toSet();
-    int? selectedDept = availableIds.contains(currentDept) ? currentDept : null;
-
-    bool saving = false;
-
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (dialogContext, setDialogState) {
-            return AlertDialog(
-              title: const Text('Edit Patron'),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _userName(user),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _text(user['email']),
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: contactController,
-                      keyboardType: TextInputType.phone,
-                      maxLength: 20,
-                      decoration: const InputDecoration(
-                        labelText: 'Contact Number',
-                        hintText: '09XXXXXXXXX',
-                        prefixIcon: Icon(Icons.phone),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<int>(
-                      initialValue: selectedDept,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'College / Department',
-                        prefixIcon: Icon(Icons.business_outlined),
-                        border: OutlineInputBorder(),
-                      ),
-                      items: [
-                        const DropdownMenuItem<int>(
-                          value: null,
-                          child: Text('Unassigned'),
-                        ),
-                        ..._departments.map((d) {
-                          return DropdownMenuItem<int>(
-                            value: (d['id'] as num).toInt(),
-                            child: Text(
-                              d['department_name'].toString(),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          );
-                        }),
-                      ],
-                      onChanged: saving
-                          ? null
-                          : (value) {
-                              setDialogState(() => selectedDept = value);
-                            },
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: saving ? null : () => Navigator.pop(dialogContext),
-                  child: const Text('CANCEL'),
-                ),
-                FilledButton(
-                  onPressed: saving
-                      ? null
-                      : () async {
-                          setDialogState(() => saving = true);
-                          if (mounted) {
-                            setState(() => _processingUserId = userId);
-                          }
-                          try {
-                            await SupabaseConfig.client
-                                .from('user_profiles')
-                                .update({
-                                  'contact_number': contactController.text
-                                      .trim(),
-                                  'department_id': selectedDept,
-                                  'updated_at': DateTime.now()
-                                      .toUtc()
-                                      .toIso8601String(),
-                                })
-                                .eq('id', userId);
-                            if (!dialogContext.mounted) return;
-                            Navigator.pop(dialogContext, true);
-                          } catch (error) {
-                            setDialogState(() => saving = false);
-                            if (!mounted) return;
-                            _showMessage('Unable to update patron: $error');
-                          } finally {
-                            if (mounted) {
-                              setState(() => _processingUserId = null);
-                            }
-                          }
-                        },
-                  child: saving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('SAVE'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-
-    contactController.dispose();
-
-    if (result == true) {
+    if (saved) {
       _showMessage('Patron updated successfully.');
       await _loadData();
     }
@@ -376,7 +293,7 @@ class _AdminPatronsScreenState extends State<AdminPatronsScreen> {
             TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                labelText: 'Search by name, email, or college',
+                labelText: 'Search by ID, name, course, email, or college',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _searchQuery.isEmpty
                     ? null
@@ -500,12 +417,54 @@ class _AdminPatronsScreenState extends State<AdminPatronsScreen> {
               ],
             ),
             const Divider(height: 18),
-            Text(
-              '${role.toUpperCase()}  •  ${_departmentName(user)}',
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+            Builder(
+              builder: (_) {
+                final idNum = _idNumber(user);
+                final sp = _embeddedMap(user['student_profiles']);
+                final fp = _embeddedMap(user['faculty_profiles']);
+                final isStudent = role == 'student';
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${role.toUpperCase()}  •  ID: ${idNum.isEmpty ? 'Not assigned' : idNum}  •  ${_departmentName(user)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    if (isStudent && sp != null)
+                      Text(
+                        'Course: ${_text(sp['program'])} (Year ${_text(sp['year_level'], '1')})',
+                      )
+                    else if (!isStudent && fp != null)
+                      Text('Position: ${_text(fp['position'])}'),
+                    const SizedBox(height: 2),
+                    Text('Cell No.: ${_text(user['contact_number'])}'),
+                    if (isStudent && sp != null) ...[
+                      if (_text(sp['nickname'], '').isNotEmpty ||
+                          _text(sp['gender'], '').isNotEmpty)
+                        Text(
+                          'Nickname: ${_text(sp['nickname'], '-')}  •  Gender: ${_text(sp['gender'], '-')}',
+                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                      if (_text(sp['home_address'], '').isNotEmpty)
+                        Text(
+                          'Address: ${_text(sp['home_address'])}',
+                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                      if (_text(sp['emergency_contact_name'], '').isNotEmpty)
+                        Text(
+                          'Contact Person: ${_text(sp['emergency_contact_name'])} (${_text(sp['emergency_contact_number'], '-')})',
+                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                    ],
+                  ],
+                );
+              },
             ),
-            const SizedBox(height: 4),
-            Text('Contact: ${_text(user['contact_number'], 'Not provided')}'),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -566,17 +525,29 @@ class _AdminPatronsScreenState extends State<AdminPatronsScreen> {
         foregroundColor: Colors.white,
         actions: [
           IconButton(
+            tooltip: 'Add Patron',
+            onPressed: _loading ? null : _addPatron,
+            icon: const Icon(Icons.person_add_alt_1),
+          ),
+          IconButton(
             tooltip: 'Refresh',
             onPressed: _loading ? null : _loadData,
             icon: const Icon(Icons.refresh),
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _loading ? null : _addPatron,
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('Add Patron'),
+      ),
       body: RefreshIndicator(
         onRefresh: _loadData,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 90),
           children: [
             const Text(
               'Manage Library Patrons',

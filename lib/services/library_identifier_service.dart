@@ -5,20 +5,26 @@ import '../supabase_config.dart';
 class AttendanceScanResult {
   final bool success;
   final String action;
+  final String status;
   final String message;
   final String? firstName;
   final String? lastName;
   final String? role;
   final String? attendanceId;
+  final String? queueId;
+  final String? identifierNumber;
 
   const AttendanceScanResult({
     required this.success,
     required this.action,
+    this.status = '',
     required this.message,
     this.firstName,
     this.lastName,
     this.role,
     this.attendanceId,
+    this.queueId,
+    this.identifierNumber,
   });
 
   factory AttendanceScanResult.fromJson(Map<String, dynamic> json) {
@@ -38,12 +44,15 @@ class AttendanceScanResult {
     return AttendanceScanResult(
       success: json['success'] == true,
       action: readString(['action', 'scan_action']) ?? 'unknown',
+      status: readString(['status']) ?? '',
       message:
           readString(['message', 'error']) ?? 'The scan request was processed.',
       firstName: readString(['first_name', 'firstName']),
       lastName: readString(['last_name', 'lastName']),
       role: readString(['role']),
       attendanceId: readString(['attendance_id', 'attendanceId']),
+      queueId: readString(['queue_id', 'queueId']),
+      identifierNumber: readString(['identifier_number', 'identifierNumber']),
     );
   }
 }
@@ -54,27 +63,28 @@ class LibraryIdentifierService {
   LibraryIdentifierService({SupabaseClient? client})
     : _client = client ?? SupabaseConfig.client;
 
-  static const String _functionName = 'library-attendance-scan';
-
-  Future<AttendanceScanResult> processScan(String identifier) async {
-    if (identifier.trim().isEmpty) {
+  Future<AttendanceScanResult> processScan(
+    String identifier, {
+    String? requestedAction,
+  }) async {
+    final trimmed = identifier.trim();
+    if (trimmed.isEmpty) {
       throw Exception('The scanned identifier is empty.');
     }
 
-    final response = await _client.functions.invoke(
-      _functionName,
-      body: {'action': 'scan', 'identifier': identifier.trim()},
+    final data = await _client.rpc(
+      'submit_attendance_scan',
+      params: {
+        'p_scanned_code': trimmed,
+        'p_requested_action': ?requestedAction,
+      },
     );
-
-    final data = response.data;
 
     if (data is! Map) {
       throw Exception('Invalid response from the attendance service.');
     }
 
     final responseMap = Map<String, dynamic>.from(data);
-
-    // Support responses where the scan result is nested.
     final nested = responseMap['result'] ?? responseMap['data'];
 
     final resultMap = nested is Map

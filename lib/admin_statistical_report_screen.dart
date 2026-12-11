@@ -6,6 +6,7 @@ import 'package:printing/printing.dart';
 import 'supabase_config.dart';
 import 'core/app_colors.dart';
 import 'core/ui_helpers.dart';
+import 'widgets/monthly_attendance_charts.dart';
 
 class AdminStatisticalReportScreen extends StatefulWidget {
   const AdminStatisticalReportScreen({super.key});
@@ -486,7 +487,7 @@ class _AdminStatisticalReportScreenState
           pw.SizedBox(height: 4),
           pw.Text(
             'Note: Attendance % = (Daily Average / Official Enrollment) x 100. Enrollment saved per department/month.',
-            style: const pw.TextStyle(
+            style: pw.TextStyle(
               fontSize: 7,
               fontStyle: pw.FontStyle.italic,
             ),
@@ -580,7 +581,7 @@ class _AdminStatisticalReportScreenState
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'NEMSU - Lianga Campus  â€¢  Month: $_monthLabel',
+                            'NEMSU - Lianga Campus  •  Month: $_monthLabel',
                           ),
                           const SizedBox(height: 10),
                           Wrap(
@@ -606,6 +607,8 @@ class _AdminStatisticalReportScreenState
                   const SizedBox(height: 12),
                   _buildOverallSummary(),
                   const SizedBox(height: 12),
+                  _buildChartsSection(),
+                  const SizedBox(height: 12),
                   const Text(
                     'Per-Department Report (Daily counts by week, totals, averages, attendance %)',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
@@ -614,7 +617,7 @@ class _AdminStatisticalReportScreenState
                   for (final d in _departments) _buildDeptCard(d, weeks),
                   const SizedBox(height: 16),
                   const Text(
-                    'Note: "Nisulod jud" count = attendance records with a recorded time-in (excludes voided). Service days = days in the month with at least one recorded visit (auto). Save enrollment per department to compute Attendance %.',
+                    'Note: Visit count = attendance records with a recorded time-in (excludes voided). Service days = days in the month with at least one recorded visit (auto). Save enrollment per department to compute Attendance %.',
                     style: TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                 ],
@@ -657,6 +660,53 @@ class _AdminStatisticalReportScreenState
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildChartsSection() {
+    final studentDaily = <int, int>{};
+    final facultyDaily = <int, int>{};
+
+    for (final row in _attendance.where(_countsAsEntered)) {
+      final d = _visitDate(row);
+      if (d == null) continue;
+      final up = row['user_profiles'];
+      final map = up is Map
+          ? Map<String, dynamic>.from(up)
+          : (up is List && up.isNotEmpty && up.first is Map
+                ? Map<String, dynamic>.from(up.first)
+                : <String, dynamic>{});
+      final role = map['role']?.toString();
+      if (role == 'faculty') {
+        facultyDaily[d.day] = (facultyDaily[d.day] ?? 0) + 1;
+      } else {
+        studentDaily[d.day] = (studentDaily[d.day] ?? 0) + 1;
+      }
+    }
+
+    final deptItems = _departments.map((d) {
+      final id = _deptId(d);
+      final name = _deptName(d);
+      final sStats = _computeStats(id, role: 'student');
+      final fStats = _computeStats(id, role: 'faculty');
+      final allStats = _computeStats(id);
+      final avg = allStats['dailyAverage'] as double;
+      final enroll = _enrollmentFor(id);
+      final pct = enroll > 0 ? (avg / enroll) * 100 : null;
+      return DepartmentChartItem(
+        name: name,
+        studentVisits: sStats['monthlyTotal'] as int,
+        facultyVisits: fStats['monthlyTotal'] as int,
+        attendancePercent: pct,
+      );
+    }).toList();
+
+    return MonthlyAttendanceCharts(
+      monthLabel: _monthLabel,
+      daysInMonth: _monthEnd.day,
+      studentDailyCounts: studentDaily,
+      facultyDailyCounts: facultyDaily,
+      departmentItems: deptItems,
     );
   }
 
@@ -741,7 +791,7 @@ class _AdminStatisticalReportScreenState
                 _miniStat('Daily Average', avg.toStringAsFixed(2)),
                 _miniStat(
                   'Attendance %',
-                  pct != null ? '${pct.toStringAsFixed(2)}%' : '?',
+                  pct != null ? '${pct.toStringAsFixed(2)}%' : '-',
                 ),
               ],
             ),

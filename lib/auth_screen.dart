@@ -3,12 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'supabase_config.dart';
-import 'student_profile_screen.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_scanner_screen.dart';
-import 'student_dashboard_screen.dart';
-import 'faculty_request_screen.dart';
-import 'faculty_dashboard_screen.dart';
 import 'core/app_colors.dart';
 import 'core/ui_helpers.dart';
 
@@ -29,19 +25,12 @@ class _AuthScreenState extends State<AuthScreen> {
 
   final _formKey = GlobalKey<FormState>();
 
-  final _firstNameController = TextEditingController();
-  final _lastNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
 
-  bool _isLogin = true;
   bool _isLoading = false;
   bool _restoringSession = false;
   bool _obscurePassword = true;
-
-  // Requested registration type, not an assigned database role.
-  String _requestedAccountType = 'student';
 
   bool get _isAdminScannerOnly =>
       widget.adminScannerOnly ?? (_envAdminScannerOnly || !kIsWeb);
@@ -54,12 +43,8 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
-    _firstNameController.dispose();
-    _lastNameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
-    _confirmPasswordController.dispose();
-
     super.dispose();
   }
 
@@ -124,145 +109,23 @@ class _AuthScreenState extends State<AuthScreen> {
 
     if (!mounted) return;
 
-    // Mobile scanner app is strictly restricted to active administrators.
-    if (_isAdminScannerOnly) {
-      if (role != 'admin' || status != 'active') {
-        await supabase.auth.signOut();
-
-        if (!mounted) return;
-
-        _showMessage(
-          'Access denied. The mobile scanner app is restricted to active library administrators.',
-        );
-        return;
-      }
-
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const AdminScannerScreen()),
-      );
-      return;
-    }
-
-    // =======================================================
-    // PENDING ACCOUNTS (WEB)
-    // =======================================================
-
-    if (status == 'pending') {
-      if (role == 'student') {
-        // Check whether the student has completed their profile.
-        final studentProfile = await supabase
-            .from('student_profiles')
-            .select('user_id')
-            .eq('user_id', user.id)
-            .maybeSingle();
-
-        if (!mounted) return;
-
-        // Faculty applicants initially receive the default
-        // student role. This metadata only identifies the
-        // requested application type.
-        final requestedType = user.userMetadata?['requested_account_type']
-            ?.toString();
-
-        if (requestedType == 'faculty' && studentProfile == null) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const FacultyRequestScreen()),
-          );
-
-          return;
-        }
-
-        if (studentProfile == null) {
-          // Student has not completed academic information.
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const StudentProfileScreen()),
-          );
-        } else {
-          // Student profile exists but approval is pending.
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const AccountStatusScreen(
-                role: 'student',
-                accountStatus: 'pending',
-              ),
-            ),
-          );
-        }
-      } else {
-        // Other pending account types.
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) =>
-                AccountStatusScreen(role: role, accountStatus: status),
-          ),
-        );
-      }
-
-      return;
-    }
-
-    // =======================================================
-    // REJECTED OR SUSPENDED ACCOUNTS
-    // =======================================================
-
-    if (status != 'active') {
+    if (role != 'admin' || status != 'active') {
       await supabase.auth.signOut();
 
       if (!mounted) return;
 
       _showMessage(
-        'Your account is $status. Contact the library administrator.',
+        'Access denied. Only active library administrators or registrar staff may sign in.',
       );
-
       return;
     }
 
-    // =======================================================
-    // ACTIVE ACCOUNT DASHBOARD ROUTING (WEB)
-    // =======================================================
-
-    if (!mounted) return;
-
-    // ADMINISTRATOR DASHBOARD
-    if (role == 'admin') {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
-      );
-
-      return;
-    }
-
-    // STUDENT DASHBOARD
-    if (role == 'student') {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const StudentDashboardScreen()),
-      );
-
-      return;
-    }
-
-    // FACULTY DASHBOARD
-    if (role == 'faculty') {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const FacultyDashboardScreen()),
-      );
-
-      return;
-    }
-
-    // OTHER ACTIVE ROLES
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => AccountStatusScreen(role: role, accountStatus: status),
+        builder: (_) => _isAdminScannerOnly
+            ? const AdminScannerScreen()
+            : const AdminDashboardScreen(),
       ),
     );
   }
@@ -290,69 +153,6 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   // =========================================================
-  // REGISTRATION
-  // =========================================================
-
-  Future<void> _handleRegistration() async {
-    if (_isAdminScannerOnly) {
-      throw Exception('Registration is only available on the web application.');
-    }
-
-    final requestedType = _requestedAccountType;
-
-    final response = await SupabaseConfig.client.auth.signUp(
-      email: _emailController.text.trim(),
-      password: _passwordController.text,
-      emailRedirectTo: Uri.base.origin,
-      data: {
-        'first_name': _firstNameController.text.trim(),
-        'last_name': _lastNameController.text.trim(),
-
-        // Application preference only.
-        // The actual database role remains student
-        // until the administrator approves a faculty request.
-        'requested_account_type': requestedType,
-      },
-    );
-
-    if (response.user == null) {
-      throw Exception('Registration could not be completed.');
-    }
-
-    if (!mounted) return;
-
-    setState(() {
-      _isLogin = true;
-      _requestedAccountType = 'student';
-
-      _passwordController.clear();
-      _confirmPasswordController.clear();
-    });
-
-    if (response.session != null) {
-      // This occurs when email confirmation is disabled.
-
-      if (requestedType == 'faculty') {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const FacultyRequestScreen()),
-        );
-      } else {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const StudentProfileScreen()),
-        );
-      }
-    } else {
-      _showMessage(
-        requestedType == 'faculty'
-            ? 'Faculty account registration successful! Confirm your email, then sign in to submit your faculty application.'
-            : 'Registration successful! Confirm your email, then sign in to complete your student profile.',
-      );
-    }
-  }
-
-  // =========================================================
   // FORM SUBMISSION
   // =========================================================
 
@@ -364,11 +164,7 @@ class _AuthScreenState extends State<AuthScreen> {
     });
 
     try {
-      if (_isLogin || _isAdminScannerOnly) {
-        await _handleLogin();
-      } else {
-        await _handleRegistration();
-      }
+      await _handleLogin();
     } catch (error) {
       _showMessage('Error: $error');
     } finally {
@@ -381,12 +177,11 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   // =========================================================
-  // LOGIN AND REGISTRATION UI
+  // LOGIN UI (ADMIN / REGISTRAR STAFF ONLY)
   // =========================================================
 
   @override
   Widget build(BuildContext context) {
-    final isLoginView = _isLogin || _isAdminScannerOnly;
 
     if (_restoringSession) {
       return const Scaffold(
@@ -459,9 +254,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       Text(
                         _isAdminScannerOnly
                             ? 'Library Admin Scanner — Sign in to continue'
-                            : isLoginView
-                            ? 'Sign in to your account'
-                            : 'Create your account',
+                            : 'Admin & Registrar Staff — Sign in to continue',
 
                         textAlign: TextAlign.center,
 
@@ -469,99 +262,6 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
 
                       const SizedBox(height: 28),
-
-                      // ACCOUNT TYPE
-                      if (!isLoginView) ...[
-                        DropdownButtonFormField<String>(
-                          initialValue: _requestedAccountType,
-
-                          decoration: const InputDecoration(
-                            labelText: 'Account Type',
-                            prefixIcon: Icon(Icons.person_outline),
-                            border: OutlineInputBorder(),
-                          ),
-
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'student',
-                              child: Text('Student'),
-                            ),
-
-                            DropdownMenuItem(
-                              value: 'faculty',
-                              child: Text('Faculty Member'),
-                            ),
-                          ],
-
-                          onChanged: _isLoading
-                              ? null
-                              : (value) {
-                                  if (value != null) {
-                                    setState(() {
-                                      _requestedAccountType = value;
-                                    });
-                                  }
-                                },
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        Text(
-                          _requestedAccountType == 'faculty'
-                              ? 'Faculty applicants must submit their employee information and wait for administrator verification.'
-                              : 'Students must complete their academic information and wait for administrator approval.',
-
-                          style: const TextStyle(
-                            color: Colors.grey,
-                            fontSize: 12,
-                            height: 1.4,
-                          ),
-                        ),
-
-                        const SizedBox(height: 20),
-
-                        // FIRST NAME
-                        TextFormField(
-                          controller: _firstNameController,
-
-                          decoration: const InputDecoration(
-                            labelText: 'First Name',
-                            prefixIcon: Icon(Icons.person_outline),
-                            border: OutlineInputBorder(),
-                          ),
-
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Enter your first name.';
-                            }
-
-                            return null;
-                          },
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // LAST NAME
-                        TextFormField(
-                          controller: _lastNameController,
-
-                          decoration: const InputDecoration(
-                            labelText: 'Last Name',
-                            prefixIcon: Icon(Icons.person_outline),
-                            border: OutlineInputBorder(),
-                          ),
-
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Enter your last name.';
-                            }
-
-                            return null;
-                          },
-                        ),
-
-                        const SizedBox(height: 16),
-                      ],
 
                       // EMAIL
                       TextFormField(
@@ -625,31 +325,6 @@ class _AuthScreenState extends State<AuthScreen> {
                         },
                       ),
 
-                      // CONFIRM PASSWORD
-                      if (!isLoginView) ...[
-                        const SizedBox(height: 16),
-
-                        TextFormField(
-                          controller: _confirmPasswordController,
-
-                          obscureText: true,
-
-                          decoration: const InputDecoration(
-                            labelText: 'Confirm Password',
-                            prefixIcon: Icon(Icons.lock_outline),
-                            border: OutlineInputBorder(),
-                          ),
-
-                          validator: (value) {
-                            if (value != _passwordController.text) {
-                              return 'Passwords do not match.';
-                            }
-
-                            return null;
-                          },
-                        ),
-                      ],
-
                       const SizedBox(height: 24),
 
                       // SUBMIT BUTTON
@@ -667,34 +342,10 @@ class _AuthScreenState extends State<AuthScreen> {
                             ? const CircularProgressIndicator(
                                 color: Colors.white,
                               )
-                            : Text(isLoginView ? 'SIGN IN' : 'CREATE ACCOUNT'),
+                            : const Text('SIGN IN'),
                       ),
 
-                      if (!_isAdminScannerOnly) ...[
-                        const SizedBox(height: 16),
-
-                        // SWITCH LOGIN / REGISTRATION
-                        TextButton(
-                          onPressed: _isLoading
-                              ? null
-                              : () {
-                                  setState(() {
-                                    _isLogin = !_isLogin;
-                                    _requestedAccountType = 'student';
-
-                                    _formKey.currentState?.reset();
-                                  });
-                                },
-
-                          child: Text(
-                            isLoginView
-                                ? "Don't have an account? Register"
-                                : 'Already have an account? Sign In',
-                          ),
-                        ),
-                      ],
-
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
 
                       // CAMPUS NAME
                       const Text(

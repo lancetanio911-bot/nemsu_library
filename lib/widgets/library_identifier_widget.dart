@@ -70,8 +70,17 @@ class LibraryIdentifierWidget extends StatelessWidget {
                   ),
           ),
         ),
+        const SizedBox(height: 6),
+        SelectableText(
+          'ID: $identifier',
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+          ),
+        ),
         if (showLabel) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(
             _isStudentBarcode
                 ? 'Scan this barcode for library attendance.'

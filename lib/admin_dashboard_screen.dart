@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'admin_attendance_screen.dart';
@@ -12,6 +14,7 @@ import 'admin_patrons_screen.dart';
 import 'core/app_colors.dart';
 import 'core/formatters.dart';
 import 'core/ui_helpers.dart';
+import 'widgets/patron_form_dialog.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -22,15 +25,49 @@ class AdminDashboardScreen extends StatefulWidget {
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<Map<String, dynamic>> _pendingStudents = [];
+  List<Map<String, dynamic>> _pendingScans = [];
+  List<Map<String, dynamic>> _departments = [];
+  List<Map<String, dynamic>> _programs = [];
+  StreamSubscription<List<Map<String, dynamic>>>? _scanQueueSub;
+
+  int _currentlyInsideCount = 0;
+  int _todayVisitsCount = 0;
+  int _activePatronsCount = 0;
 
   bool _loading = true;
+  bool _autoConfirmScans = false;
   String? _error;
   String? _processingUserId;
+  int? _resolvingScanId;
 
   @override
   void initState() {
     super.initState();
-    _loadPendingStudents();
+    _loadDashboardData();
+    _subscribeToScanQueue();
+  }
+
+  @override
+  void dispose() {
+    _scanQueueSub?.cancel();
+    super.dispose();
+  }
+
+  void _subscribeToScanQueue() {
+    if (!SupabaseConfig.isInitialized) return;
+    try {
+      _scanQueueSub = SupabaseConfig.client
+          .from('attendance_scan_queue')
+          .stream(primaryKey: ['id'])
+          .eq('status', 'pending')
+          .order('scanned_at', ascending: false)
+          .listen(
+            (_) => _loadPendingScans(),
+            onError: (_) {},
+          );
+    } catch (_) {
+      // Realtime optional if table/publication is not yet applied.
+    }
   }
 
   // =========================================================
@@ -74,10 +111,126 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // =========================================================
-  // LOAD PENDING STUDENT ACCOUNTS
+  // LOAD DASHBOARD DATA & LIVE SCAN QUEUE
   // =========================================================
 
-  Future<void> _loadPendingStudents() async {
+  Future<void> _loadPendingScans() async {
+    try {
+      final supabase = SupabaseConfig.client;
+      final queueRows = await supabase
+          .from('attendance_scan_queue')
+          .select('id, user_id, scanned_code, requested_action, status, scanned_at')
+          .eq('status', 'pending')
+          .order('scanned_at', ascending: false)
+          .limit(30);
+
+      final rows = List<Map<String, dynamic>>.from(queueRows);
+      final userIds = rows
+          .map((r) => r['user_id']?.toString())
+          .whereType<String>()
+          .toSet()
+          .toList();
+
+      final usersById = <String, Map<String, dynamic>>{};
+      if (userIds.isNotEmpty) {
+        final profiles = await supabase
+            .from('user_profiles')
+            .select(
+              'id, first_name, middle_name, last_name, role, '
+              'departments(department_name), '
+              'student_profiles(student_number, program, year_level), '
+              'faculty_profiles(employee_number, position)',
+            )
+            .inFilter('id', userIds);
+        for (final p in profiles) {
+          final map = Map<String, dynamic>.from(p);
+          usersById[map['id'].toString()] = map;
+        }
+      }
+
+      for (final row in rows) {
+        row['patron'] = usersById[row['user_id']?.toString()];
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _pendingScans = rows;
+      });
+
+      if (_autoConfirmScans && rows.isNotEmpty) {
+        for (final row in rows) {
+          final qid = int.tryParse(row['id']?.toString() ?? '');
+          if (qid != null && _resolvingScanId == null) {
+            await _resolveScan(qid, 'confirm', silent: true);
+          }
+        }
+      }
+    } catch (_) {
+      // Table may not exist yet if migration hasn't been applied.
+    }
+  }
+
+  Future<void> _resolveScan(
+    int queueId,
+    String decision, {
+    bool silent = false,
+  }) async {
+    if (!mounted) return;
+    setState(() => _resolvingScanId = queueId);
+    try {
+      final res = await SupabaseConfig.client.rpc(
+        'resolve_attendance_scan',
+        params: {'p_queue_id': queueId, 'p_decision': decision},
+      );
+      if (!mounted) return;
+      if (!silent) {
+        final action = (res is Map ? res['action'] : null)?.toString();
+        _showMessage(
+          decision == 'confirm'
+              ? 'Confirmed ${action == 'time_out' ? 'Time-Out' : 'Time-In'}.'
+              : 'Scan rejected.',
+        );
+      }
+      await Future.wait([_loadPendingScans(), _loadDashboardCounts()]);
+    } catch (e) {
+      if (!silent) _showMessage('Unable to process scan: $e');
+    } finally {
+      if (mounted) setState(() => _resolvingScanId = null);
+    }
+  }
+
+  Future<void> _loadDashboardCounts() async {
+    try {
+      final supabase = SupabaseConfig.client;
+      final now = DateTime.now();
+      final todayStr =
+          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+
+      final insideRes = await supabase
+          .from('attendance')
+          .select('id')
+          .eq('attendance_status', 'inside');
+      final todayRes = await supabase
+          .from('attendance')
+          .select('id')
+          .eq('visit_date', todayStr)
+          .neq('attendance_status', 'voided');
+      final patronsRes = await supabase
+          .from('user_profiles')
+          .select('id')
+          .inFilter('role', ['student', 'faculty'])
+          .eq('account_status', 'active');
+
+      if (!mounted) return;
+      setState(() {
+        _currentlyInsideCount = (insideRes as List).length;
+        _todayVisitsCount = (todayRes as List).length;
+        _activePatronsCount = (patronsRes as List).length;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _loadDashboardData() async {
     setState(() {
       _loading = true;
       _error = null;
@@ -104,6 +257,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         throw Exception('Administrator access is not authorized.');
       }
 
+      final deptRes = await supabase
+          .from('departments')
+          .select('id, department_name')
+          .order('department_name');
+      final progRes = await supabase
+          .from('programs')
+          .select('id, college_id, program_name')
+          .order('program_name');
+
       // Retrieve pending student accounts that completed their student profile
       // and exclude any pending faculty applicants.
       final response = await supabase
@@ -111,14 +273,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           .select('''
             id,
             email,
+            username,
             first_name,
+            middle_name,
             last_name,
+            contact_number,
             created_at,
             student_profiles!inner (
               student_number,
               program,
               year_level,
-              section
+              section,
+              nickname,
+              gender,
+              date_of_birth,
+              home_address,
+              emergency_contact_name,
+              emergency_contact_number
             ),
             departments (
               department_name
@@ -141,10 +312,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       if (!mounted) return;
 
       setState(() {
+        _departments = List<Map<String, dynamic>>.from(deptRes);
+        _programs = List<Map<String, dynamic>>.from(progRes);
         _pendingStudents = List<Map<String, dynamic>>.from(response)
             .where((s) => !facultyApplicantIds.contains(s['id']?.toString()))
             .toList();
       });
+
+      await Future.wait([_loadPendingScans(), _loadDashboardCounts()]);
     } catch (error) {
       if (!mounted) return;
 
@@ -157,6 +332,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           _loading = false;
         });
       }
+    }
+  }
+
+  Future<void> _openAddPatronDialog() async {
+    final saved = await PatronFormDialog.show(
+      context,
+      departments: _departments,
+      programs: _programs,
+    );
+    if (saved) {
+      _showMessage('Patron added successfully.');
+      await _loadDashboardCounts();
     }
   }
 
@@ -202,7 +389,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             : 'Student account rejected successfully.',
       );
 
-      await _loadPendingStudents();
+      await _loadDashboardData();
     } catch (error) {
       if (!mounted) return;
 
@@ -239,22 +426,32 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _detailRow('Name', _studentName(student)),
-
+                _detailRow('Middle Name', _text(student['middle_name'])),
+                _detailRow('Nickname', _text(studentProfile?['nickname'])),
+                _detailRow('Username', _text(student['username'])),
                 _detailRow('Email', _text(student['email'])),
-
+                _detailRow('Cell No.', _text(student['contact_number'])),
+                _detailRow('Gender', _text(studentProfile?['gender'])),
                 _detailRow(
-                  'Student Number',
+                  'Birth Date',
+                  _formatDate(studentProfile?['date_of_birth']),
+                ),
+                _detailRow('Address', _text(studentProfile?['home_address'])),
+                _detailRow(
+                  'Student ID',
                   _text(studentProfile?['student_number']),
                 ),
-
-                _detailRow('Program', _text(studentProfile?['program'])),
-
+                _detailRow('Course', _text(studentProfile?['program'])),
                 _detailRow('Year Level', _text(studentProfile?['year_level'])),
-
-                _detailRow('Section', _text(studentProfile?['section'])),
-
                 _detailRow('College', _text(department?['department_name'])),
-
+                _detailRow(
+                  'Contact Person',
+                  _text(studentProfile?['emergency_contact_name']),
+                ),
+                _detailRow(
+                  'Contact Person Cell No.',
+                  _text(studentProfile?['emergency_contact_number']),
+                ),
                 _detailRow('Registered', _formatDate(student['created_at'])),
 
                 const SizedBox(height: 20),
@@ -646,6 +843,254 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
+  Widget _buildLiveScanQueueCard() {
+    return Card(
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.qr_code_scanner, color: AppColors.primary),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Live Mobile Scan Confirmations',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                if (_pendingScans.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '${_pendingScans.length} PENDING',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.deepOrange,
+                      ),
+                    ),
+                  ),
+                IconButton(
+                  tooltip: 'Check for scans',
+                  onPressed: _loadPendingScans,
+                  icon: const Icon(Icons.refresh, size: 20),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                Switch(
+                  value: _autoConfirmScans,
+                  onChanged: (v) async {
+                    setState(() => _autoConfirmScans = v);
+                    if (v) await _loadPendingScans();
+                  },
+                ),
+                const Expanded(
+                  child: Text(
+                    'Auto-confirm incoming scans from mobile scanner',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                ),
+              ],
+            ),
+            const Divider(),
+            if (_pendingScans.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  'Waiting for scans from the mobile scanner app. When a barcode or QR code is scanned, it will appear here for confirmation.',
+                  style: TextStyle(color: Colors.grey, fontSize: 13),
+                ),
+              )
+            else
+              ..._pendingScans.map((scan) {
+                final qid = int.tryParse(scan['id']?.toString() ?? '') ?? 0;
+                final patron = scan['patron'] as Map<String, dynamic>?;
+                final role = patron?['role']?.toString() ?? 'patron';
+                final sp = _embeddedMap(patron?['student_profiles']);
+                final fp = _embeddedMap(patron?['faculty_profiles']);
+                final dept = _embeddedMap(patron?['departments']);
+                final idNum = role == 'student'
+                    ? _text(sp?['student_number'], scan['scanned_code'] ?? '')
+                    : _text(fp?['employee_number'], scan['scanned_code'] ?? '');
+                final action = scan['requested_action']?.toString() ?? 'time_in';
+                final isTimeOut = action == 'time_out';
+                final isResolving = _resolvingScanId == qid;
+
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isTimeOut ? Colors.orange : AppColors.primary,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              patron != null
+                                  ? _studentName(patron)
+                                  : 'Scanned ID: ${scan['scanned_code']}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isTimeOut ? Colors.orange : Colors.green,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              isTimeOut ? 'TIME-OUT' : 'TIME-IN',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${role.toUpperCase()}  •  ID: $idNum'
+                        '${sp?['program'] != null ? '  •  ${sp!['program']}' : ''}'
+                        '${dept?['department_name'] != null ? '  •  ${dept!['department_name']}' : ''}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      Text(
+                        'Scanned: ${formatDateTime(scan['scanned_at'])}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: isResolving
+                                  ? null
+                                  : () => _resolveScan(qid, 'reject'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.red,
+                              ),
+                              icon: const Icon(Icons.close, size: 18),
+                              label: const Text('REJECT'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: isResolving
+                                  ? null
+                                  : () => _resolveScan(qid, 'confirm'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: isTimeOut
+                                    ? Colors.orange.shade700
+                                    : Colors.green.shade700,
+                              ),
+                              icon: isResolving
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(Icons.check, size: 18),
+                              label: Text(
+                                isTimeOut ? 'CONFIRM OUT' : 'CONFIRM IN',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickAddPatronCard() {
+    return Card(
+      color: AppColors.accent,
+      child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: AppColors.primary,
+          child: Icon(Icons.person_add_alt_1, color: Colors.white),
+        ),
+        title: const Text(
+          'Add New Student / Faculty (Patron Form)',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: const Text(
+          'Encode NEMSU Library Patron Information Form (FM-LIBS-001) without setting passwords.',
+        ),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+        onTap: _openAddPatronDialog,
+      ),
+    );
+  }
+
+  Widget _quickStatTile(String label, int value, IconData icon, Color color) {
+    return Expanded(
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: color, size: 22),
+              const SizedBox(height: 6),
+              Text(
+                '$value',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              ),
+              Text(
+                label,
+                style: const TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // =========================================================
   // MAIN DASHBOARD UI
   // =========================================================
@@ -663,8 +1108,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
         actions: [
           IconButton(
+            tooltip: 'Add Patron',
+            onPressed: _loading ? null : _openAddPatronDialog,
+            icon: const Icon(Icons.person_add_alt_1),
+          ),
+          IconButton(
             tooltip: 'Refresh',
-            onPressed: _loading ? null : _loadPendingStudents,
+            onPressed: _loading ? null : _loadDashboardData,
             icon: const Icon(Icons.refresh),
           ),
 
@@ -677,7 +1127,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
 
       body: RefreshIndicator(
-        onRefresh: _loadPendingStudents,
+        onRefresh: _loadDashboardData,
 
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -685,7 +1135,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           children: [
             // DASHBOARD WELCOME
             const Text(
-              'Welcome, Library Administrator',
+              'Welcome, Library Administrator / Registrar',
 
               style: TextStyle(
                 fontSize: 22,
@@ -697,53 +1147,84 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             const SizedBox(height: 6),
 
             const Text(
-              'Monitor student and faculty registrations and manage account approvals.',
+              'Confirm mobile scans in real time, encode patrons, generate Student ID barcodes, and view monthly statistical charts.',
               style: TextStyle(color: Colors.grey),
             ),
 
-            const SizedBox(height: 22),
+            const SizedBox(height: 16),
 
-            // PENDING STUDENT COUNT
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.pending_actions,
-                      color: AppColors.primary,
-                      size: 40,
-                    ),
-
-                    const SizedBox(width: 16),
-
-                    const Expanded(
-                      child: Text(
-                        'Pending Student Accounts',
-
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ),
-
-                    Text(
-                      '${_pendingStudents.length}',
-
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
+            Row(
+              children: [
+                _quickStatTile(
+                  'Currently Inside',
+                  _currentlyInsideCount,
+                  Icons.login,
+                  Colors.blue,
                 ),
-              ),
+                const SizedBox(width: 8),
+                _quickStatTile(
+                  "Today's Visits",
+                  _todayVisitsCount,
+                  Icons.today,
+                  Colors.green,
+                ),
+                const SizedBox(width: 8),
+                _quickStatTile(
+                  'Active Patrons',
+                  _activePatronsCount,
+                  Icons.groups,
+                  AppColors.primary,
+                ),
+              ],
             ),
 
             const SizedBox(height: 12),
+
+            // LIVE SCAN CONFIRMATIONS FROM MOBILE APP
+            _buildLiveScanQueueCard(),
+
+            const SizedBox(height: 12),
+
+            // QUICK ADD PATRON (FM-LIBS-001)
+            _buildQuickAddPatronCard(),
+
+            const SizedBox(height: 12),
+
+            if (_pendingStudents.isNotEmpty) ...[
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.pending_actions,
+                        color: AppColors.primary,
+                        size: 32,
+                      ),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Text(
+                          'Pending Student Accounts',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${_pendingStudents.length}',
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
 
             // FACULTY REQUESTS NAVIGATION
             _buildFacultyRequestsCard(),
@@ -780,14 +1261,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
             const SizedBox(height: 24),
 
-            // STUDENT APPLICATIONS HEADER
-            const Text(
-              'Student Account Applications',
-
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-
-            const SizedBox(height: 12),
+            // STUDENT APPLICATIONS HEADER (only shown if any legacy pending items exist)
+            if (_pendingStudents.isNotEmpty || _loading || _error != null) ...[
+              const Text(
+                'Pending Account Approvals',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+            ],
 
             // LOADING STATE
             if (_loading)
@@ -829,49 +1310,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       const SizedBox(height: 12),
 
                       ElevatedButton(
-                        onPressed: _loadPendingStudents,
+                        onPressed: _loadDashboardData,
                         child: const Text('TRY AGAIN'),
                       ),
                     ],
                   ),
                 ),
               )
-            // EMPTY STATE
-            else if (_pendingStudents.isEmpty)
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(30),
-
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.check_circle_outline,
-                        color: Colors.green,
-                        size: 50,
-                      ),
-
-                      SizedBox(height: 12),
-
-                      Text(
-                        'No pending student accounts.',
-
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-
-                      SizedBox(height: 6),
-
-                      Text(
-                        'New student applications will appear here.',
-                        textAlign: TextAlign.center,
-
-                        style: TextStyle(color: Colors.grey),
-                      ),
-                    ],
-                  ),
-                ),
-              )
             // PENDING STUDENT LIST
-            else
+            else if (_pendingStudents.isNotEmpty)
               ..._pendingStudents.map(_buildStudentCard),
           ],
         ),
